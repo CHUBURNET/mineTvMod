@@ -1,0 +1,75 @@
+// ---------------------------------------------------------------------------
+// MineTV server configuration (same keys as the plugin's config.yml).
+// Every key can be changed at runtime with /mtv reload.
+// Lenient JSON: comments are allowed.
+// ---------------------------------------------------------------------------
+{
+  // Language file from config/minetv/lang/ (without .json). Bundled: ru_RU, en_US.
+  "language": "ru_RU",
+
+  // Extra log output (unknown packets, tracking decisions).
+  "debug": false,
+
+  "screen": {
+    // Block types a screen may consist of. Every block of the selected rectangle
+    // must be one of these. Minecraft ids; plugin names such as BLACK_CONCRETE also work.
+    "materials": ["minecraft:black_concrete"],
+    // Maximum picture size in blocks.
+    "maxWidth": 50,
+    "maxHeight": 50,
+    // Screen limit for players without minetv.limit.* permissions / LuckPerms meta.
+    "defaultScreenLimit": 3,
+    // Maximum and default audio radius in blocks.
+    "maxRadius": 64,
+    "defaultRadius": 24,
+    // Maximum number of items in one screen queue (also the largest playlist import).
+    "playlistImportLimit": 200
+  },
+
+  "wand": {
+    // Item used to select the two corners of a screen.
+    "material": "minecraft:diamond_axe",
+    // true: only the item given by /mtv wand works; false: any item of the material works.
+    "requireTag": false
+  },
+
+  "network": {
+    // Screens are sent to mod players in the same world within this many blocks
+    // of the nearest point of the screen.
+    "trackingRange": 128,
+    // Seconds to wait for the mod handshake before a player is treated as "without the mod".
+    "modDetectionTimeoutSeconds": 5,
+    // LOCAL mode: what happens at the end of an item when the owner is offline or out of range.
+    // ALL_VIEWERS_ENDED - advance once every mod viewer in range finished the item
+    // FIRST_VIEWER_ENDED - advance as soon as one viewer finished it
+    // NEVER - wait for the owner or a manual "next"
+    "localAutoplayFallback": "ALL_VIEWERS_ENDED",
+    // Packet rate limits per player per second (0 = unlimited).
+    "rateLimits": {
+      "control": 10,
+      "queueEdit": 10,
+      // OpenMenuRequest and Report packets.
+      "other": 20
+    }
+  },
+
+  "nonModded": {
+    // Message for players without the mod (lang key "join.no-mod"). false disables it.
+    "joinMessage": true,
+    // Include the download link (<download_link> placeholder) in the message.
+    "showDownloadLink": true,
+    // Page where players can download the mod. Empty = no link is shown.
+    "downloadUrl": "",
+    // Particle outline around screens, visible only to players without the mod.
+    "particles": true,
+    // Only screens within this many blocks get an outline.
+    "particleRange": 32,
+    // Ticks between two outlines (20 ticks = 1 second, minimum 5).
+    "particleIntervalTicks": 20,
+    // Distance between two particles in blocks (minimum 0.1).
+    "particleSpacing": 0.5,
+    // Dust colour (hex RRGGBB) and size (0.01 - 4.0).
+    "particleColor": "#00E5FF",
+    "particleSize": 1.0
+  }
+}

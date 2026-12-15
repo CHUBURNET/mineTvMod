@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "minetv",
+  "version": "${version}",
+  "name": "MineTV",
+  "description": "Video screens made of blocks: YouTube, Twitch, HLS and direct video, synchronised between players.",
+  "authors": [
+    "chubur"
+  ],
+  "contact": {},
+  "license": "GPL-3.0-only",
+  "icon": "assets/minetv/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "org.chubur.mineTV.MineTV"
+    ],
+    "client": [
+      "org.chubur.mineTV.client.MineTVClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": ">=${minecraft_version}",
+    "java": ">=25",
+    "fabric-permissions-api-v0": "*"
+  },
+  "mixins": [
+    "minetv.mixins.json"
+  ]
+}
