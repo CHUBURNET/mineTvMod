@@ -22,6 +22,13 @@ import net.minecraft.client.renderer.texture.AbstractTexture;
 public final class VideoTexture extends AbstractTexture {
 
     private static final int SLOTS = 3;
+    /** GPU textures created and not yet closed, all instances (debug / M7 leak measurements) */
+    private static final java.util.concurrent.atomic.AtomicInteger LIVE = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** @return GPU textures currently allocated by all video textures */
+    public static int liveTextures() {
+        return LIVE.get();
+    }
 
     private final String label;
     private final GpuTexture[] slots = new GpuTexture[SLOTS];
@@ -29,6 +36,7 @@ public final class VideoTexture extends AbstractTexture {
     private int next;
     private int width;
     private int height;
+    private int textureWidth;
 
     public VideoTexture(String label) {
         this.label = label;
@@ -48,26 +56,41 @@ public final class VideoTexture extends AbstractTexture {
         return height;
     }
 
+    /** @return the drawn share of the texture width: rows are uploaded with their stride padding */
+    public float contentU() {
+        return textureWidth <= 0 ? 1f : (float) width / textureWidth;
+    }
+
     /**
-     * Uploads RGBA pixels into the next slot and makes it current, recreating the slots when the size
-     * changed. Must be called outside a render pass (from the level extraction hook).
+     * Uploads RGBA rows into the next slot and makes it current, recreating the slots when the size changed.
+     * Blaze3D's {@code writeToTexture} takes no row length, so the texture is {@code stridePixels} wide and
+     * only the left {@code w} columns are drawn ({@link #contentU()}). Must be called outside a render pass
+     * (from the level extraction hook).
+     *
+     * @param rgba         {@code stridePixels · h} pixels, row by row
+     * @param w            picture width in pixels
+     * @param h            picture height in pixels
+     * @param stridePixels row length in pixels (≥ {@code w})
      */
-    public void upload(ByteBuffer rgba, int w, int h) {
-        if (slots[0] == null || w != width || h != height) {
+    public void upload(ByteBuffer rgba, int w, int h, int stridePixels) {
+        if (slots[0] == null || w != width || h != height || stridePixels != textureWidth) {
             releaseTextures();
             GpuDevice device = RenderSystem.getDevice();
             for (int i = 0; i < SLOTS; i++) {
                 final int index = i;
                 slots[i] = device.createTexture(() -> label + " #" + index,
-                        GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, w, h, 1, 1);
+                        GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM,
+                        stridePixels, h, 1, 1);
                 views[i] = device.createTextureView(slots[i]);
+                LIVE.incrementAndGet();
             }
             width = w;
             height = h;
+            textureWidth = stridePixels;
             next = 0;
         }
         GpuTexture target = slots[next];
-        RenderSystem.getDevice().createCommandEncoder().writeToTexture(target, rgba, 0, 0, 0, 0, w, h);
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(target, rgba, 0, 0, 0, 0, stridePixels, h);
         texture = target;
         textureView = views[next];
         next = (next + 1) % SLOTS;
@@ -83,6 +106,7 @@ public final class VideoTexture extends AbstractTexture {
             if (slots[i] != null) {
                 slots[i].close();
                 slots[i] = null;
+                LIVE.decrementAndGet();
             }
         }
         texture = null;

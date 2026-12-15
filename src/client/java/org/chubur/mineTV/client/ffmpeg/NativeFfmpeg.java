@@ -24,18 +24,24 @@ public final class NativeFfmpeg {
     /**
      * Starts loading.
      *
-     * @param gameDir the game directory; bundled natives go to {@code <gameDir>/minetv/natives/}
+     * @param gameDir        the game directory; bundled natives go to {@code <gameDir>/minetv/natives/}
+     * @param configuredPath client option {@code ffmpegLibraryPath} ("" = none), tried first
      */
-    public static synchronized void start(Path gameDir) {
+    public static synchronized void start(Path gameDir, String configuredPath) {
         if (loading != null) {
             return;
         }
         loading = CompletableFuture.supplyAsync(() -> {
             try {
                 long t0 = System.nanoTime();
-                Ffmpeg ff = FfmpegLibrary.load(gameDir.resolve("minetv").resolve("natives"));
+                Ffmpeg ff = FfmpegLibrary.load(gameDir.resolve("minetv").resolve("natives"), configuredPath);
+                if (FfmpegLibrary.configuredFailure() != null) {
+                    LOG.warn("ffmpegLibraryPath '{}' not usable: {}", configuredPath,
+                            FfmpegLibrary.configuredFailure());
+                }
                 LOG.info("FFmpeg loaded in {} ms ({}, {})", (System.nanoTime() - t0) / 1_000_000,
-                        FfmpegLibrary.usesBundled() ? "bundled" : "system", FfmpegLibrary.describe(ff));
+                        FfmpegLibrary.usedConfiguredPath() ? "ffmpegLibraryPath"
+                                : FfmpegLibrary.usesBundled() ? "bundled" : "system", FfmpegLibrary.describe(ff));
                 return ff;
             } catch (FfmpegLibrary.UnavailableException e) {
                 failure = e.getMessage();

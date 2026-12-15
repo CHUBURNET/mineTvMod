@@ -12,6 +12,7 @@ import org.chubur.mineTV.protocol.type.FitMode;
 import org.chubur.mineTV.render.AudioFalloff;
 import org.chubur.mineTV.render.FitLayout;
 import org.chubur.mineTV.render.ScreenGeometry;
+import org.chubur.mineTV.render.SmoothedPoint;
 import org.junit.jupiter.api.Test;
 
 /** Screen geometry, fit modes, audio falloff and native-loading helpers. */
@@ -135,6 +136,9 @@ class RenderMathTest {
         assertArrayEquals(new int[] {1280, 720}, (int[]) m.invoke(null, 1280, 720, 1920, 1080));
         assertArrayEquals(new int[] {1920, 1080}, (int[]) m.invoke(null, 3840, 2160, 1920, 1080));
         assertArrayEquals(new int[] {1440, 1080}, (int[]) m.invoke(null, 2880, 2160, 1920, 1080));
+        // portrait: the box turns with the video
+        assertArrayEquals(new int[] {1080, 1920}, (int[]) m.invoke(null, 1080, 1920, 1920, 1080));
+        assertArrayEquals(new int[] {1080, 1920}, (int[]) m.invoke(null, 2160, 3840, 1920, 1080));
     }
 
     @Test
@@ -164,5 +168,26 @@ class RenderMathTest {
                 () -> check.invoke(null, (Object) new int[] {59 << 16, 61 << 16, 61 << 16, 8 << 16, 5 << 16, 11 << 16}));
         assertTrue(ex.getCause() instanceof FfmpegLibrary.UnavailableException);
         assertTrue(ex.getCause().getMessage().contains("libavutil major 59"));
+    }
+
+    @Test
+    void spatialSourceSitsAtTheNearestPointAndMovesSmoothly() {
+        // 8 x 5 wall in the plane z = 10 (north face at z = 10.0), x 0..8, y 64..69
+        ScreenGeometry g = ScreenGeometry.of(0, 64, 10, 7, 68, 10, Facing.NORTH);
+        double[] p = g.nearestPoint(3.5, 66, 0);
+        assertEquals(3.5, p[0], 1e-9);
+        assertEquals(66, p[1], 1e-9);
+        double[] corner = g.nearestPoint(-20, 100, 0);
+        assertEquals(0, corner[0], 1e-9, "clamped to the left edge");
+        assertEquals(69, corner[1], 1e-9, "clamped to the top edge");
+        SmoothedPoint sp = new SmoothedPoint();
+        double[] a = sp.update(1, 66, 10, 0);
+        assertEquals(1, a[0], 1e-9, "first sample taken at once");
+        double[] b = sp.update(3, 66, 10, 50_000_000L); // 50 ms later, 2 blocks along the wall
+        assertTrue(b[0] > 1.4 && b[0] < 1.8, "follows with a 0.15 s time constant: " + b[0]);
+        double[] c = sp.update(3, 66, 10, 1_050_000_000L);
+        assertEquals(3, c[0], 0.01, "settled after a second");
+        double[] d = sp.update(100, 66, 10, 1_100_000_000L);
+        assertEquals(100, d[0], 1e-9, "teleport snaps");
     }
 }

@@ -6,6 +6,7 @@ import org.chubur.mineTV.protocol.type.FitMode;
 import org.chubur.mineTV.protocol.type.PlayState;
 import org.chubur.mineTV.protocol.type.PlaybackMode;
 import org.chubur.mineTV.protocol.type.SourceType;
+import org.chubur.mineTV.render.ActivityPlanner;
 import org.chubur.mineTV.render.ScreenGeometry;
 
 /**
@@ -30,11 +31,28 @@ import org.chubur.mineTV.render.ScreenGeometry;
  * @param audioMode   audio mode
  * @param radius      audio radius
  * @param clientOnly  not a server screen (auto-test): nothing is reported to the server
+ * @param activity    what the screen decodes this tick (MOD_PROMPT §6), set by {@link ScreenActivity}
  */
 public record PlaybackTarget(UUID screenId, String name, ScreenGeometry geometry, FitMode fit, PlaybackMode mode,
                              PlayState state, UUID itemId, String url, String title, long durationMs,
                              SourceType sourceType, long revision, long anchorUs, long timelineUs, float speed,
-                             boolean gamePaused, AudioMode audioMode, float radius, boolean clientOnly) {
+                             boolean gamePaused, AudioMode audioMode, float radius, boolean clientOnly,
+                             ActivityPlanner.Decision activity) {
+
+    /** Before {@link ScreenActivity} ran: decode everything. */
+    public static final ActivityPlanner.Decision UNPLANNED =
+            new ActivityPlanner.Decision(ActivityPlanner.Activity.VIDEO, ActivityPlanner.Reason.NONE);
+
+    /** @return this target with {@code decision} */
+    public PlaybackTarget withActivity(ActivityPlanner.Decision decision) {
+        return new PlaybackTarget(screenId, name, geometry, fit, mode, state, itemId, url, title, durationMs, sourceType,
+                revision, anchorUs, timelineUs, speed, gamePaused, audioMode, radius, clientOnly, decision);
+    }
+
+    /** @return whether video is decoded and drawn */
+    public boolean videoActive() {
+        return activity.activity() == ActivityPlanner.Activity.VIDEO;
+    }
 
     /** @return whether the timeline is paused (server PAUSED) */
     public boolean timelinePaused() {

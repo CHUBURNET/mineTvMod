@@ -11,6 +11,7 @@ import org.lwjgl.openal.AL11;
 import org.lwjgl.openal.ALC10;
 import org.lwjgl.openal.ALCapabilities;
 import org.lwjgl.openal.SOFTSourceLatency;
+import org.lwjgl.openal.SOFTSourceSpatialize;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,6 +34,13 @@ public final class OpenAlAudioOutput implements AudioOutput {
     private static final Logger LOG = LoggerFactory.getLogger("MineTV/audio");
     /** About 16 × 21 ms of AAC frames: short enough that rate compensation acts within ~0.35 s. */
     private static final int BUFFERS = 16;
+    /** sources generated and not yet deleted (debug / M7 leak measurements) */
+    private static final java.util.concurrent.atomic.AtomicInteger LIVE = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** @return OpenAL sources currently held by MineTV */
+    public static int liveSources() {
+        return LIVE.get();
+    }
     private static final long GAIN_RAMP_NANOS = 50_000_000L;
 
     private final int sampleRate;
@@ -51,6 +59,12 @@ public final class OpenAlAudioOutput implements AudioOutput {
     private boolean resumePlaying;
     private boolean ended;
     private boolean closed;
+    private boolean spatialExt;
+    private boolean spatial;
+    private float px;
+    private float py;
+    private float pz;
+    private static boolean warnedNoSpatialize;
     private float targetGain = 1f;
     private float currentGain = -1f;
     private long lastGainNanos;
@@ -96,16 +110,17 @@ public final class OpenAlAudioOutput implements AudioOutput {
             LOG.warn("Cannot allocate OpenAL buffers; audio will be silent");
             return false;
         }
-        // NORMAL mode (M3): listener-relative, no positional attenuation; distance gain is applied by us.
-        AL10.alSourcei(src, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
-        AL10.alSource3f(src, AL10.AL_POSITION, 0f, 0f, 0f);
+        // No positional attenuation (rolloff 0): the distance gain of both modes is computed by us (§5).
         AL10.alSourcef(src, AL10.AL_ROLLOFF_FACTOR, 0f);
         AL10.alSourcef(src, AL10.AL_MAX_GAIN, 2f);
         AL10.alSourcef(src, AL10.AL_GAIN, 0f);
         ALCapabilities caps = AL.getCapabilities();
         context = ctx;
         latencyExt = caps.AL_SOFT_source_latency;
+        spatialExt = caps.AL_SOFT_source_spatialize;
         source = src;
+        LIVE.incrementAndGet();
+        applySpatial();
         buffers = bufs;
         freeBuffers.clear();
         for (int b : bufs) {
@@ -128,6 +143,9 @@ public final class OpenAlAudioOutput implements AudioOutput {
             return true;
         }
         LOG.info("OpenAL context changed; reopening the MineTV audio source");
+        if (source != 0) {
+            LIVE.decrementAndGet(); // gone with the old context
+        }
         source = 0;
         buffers = new int[0];
         freeBuffers.clear();
@@ -311,6 +329,47 @@ public final class OpenAlAudioOutput implements AudioOutput {
     }
 
     @Override
+    public synchronized void setSpatial(boolean spatial, double x, double y, double z) {
+        boolean modeChanged = spatial != this.spatial;
+        this.spatial = spatial;
+        px = (float) x;
+        py = (float) y;
+        pz = (float) z;
+        if (!contextAlive()) {
+            return;
+        }
+        if (modeChanged) {
+            applySpatial();
+        } else if (spatial) {
+            AL10.alSource3f(source, AL10.AL_POSITION, px, py, pz);
+        }
+    }
+
+    /**
+     * NORMAL: listener-relative at the listener, stereo as is. SPATIAL: at the world position (Minecraft's
+     * listener is in world coordinates); a stereo stream is mixed to mono and panned by OpenAL Soft
+     * ({@code AL_SOFT_source_spatialize}), a mono one is positioned anyway.
+     */
+    private void applySpatial() {
+        if (source == 0) {
+            return;
+        }
+        if (spatial) {
+            AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_FALSE);
+            AL10.alSource3f(source, AL10.AL_POSITION, px, py, pz);
+        } else {
+            AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
+            AL10.alSource3f(source, AL10.AL_POSITION, 0f, 0f, 0f);
+        }
+        if (spatialExt) {
+            AL10.alSourcei(source, SOFTSourceSpatialize.AL_SOURCE_SPATIALIZE_SOFT, spatial ? AL10.AL_TRUE : AL10.AL_FALSE);
+        } else if (spatial && channels > 1 && !warnedNoSpatialize) {
+            warnedNoSpatialize = true;
+            LOG.warn("OpenAL lacks AL_SOFT_source_spatialize: SPATIAL screens play unpositioned stereo");
+        }
+    }
+
+    @Override
     public synchronized void setGain(float gain) {
         targetGain = Math.clamp(gain, 0f, 2f);
     }
@@ -335,6 +394,9 @@ public final class OpenAlAudioOutput implements AudioOutput {
             AL10.alSourcei(source, AL10.AL_BUFFER, 0);
             AL10.alDeleteSources(source);
             AL10.alDeleteBuffers(buffers);
+        }
+        if (source != 0) {
+            LIVE.decrementAndGet();
         }
         source = 0;
         timeline.clear();

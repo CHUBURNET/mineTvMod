@@ -54,6 +54,14 @@ public interface AudioOutput extends AutoCloseable {
     /** Target gain (0..2); implementations ramp to it without clicks. */
     void setGain(float gain);
 
+    /**
+     * Positions the output (MOD_PROMPT §5). {@code spatial = false}: stereo, listener-relative, no positioning
+     * (NORMAL). {@code spatial = true}: a mono mix placed at world position {@code x, y, z} (SPATIAL). Outputs
+     * without positioning ignore it.
+     */
+    default void setSpatial(boolean spatial, double x, double y, double z) {
+    }
+
     /** @return whether everything written before {@link #endOfStream} has been played */
     boolean drained();
 

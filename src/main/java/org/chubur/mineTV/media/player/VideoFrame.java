@@ -16,15 +16,36 @@ public final class VideoFrame {
     private long durationUs;
     private int generation;
 
-    /** Ensures a buffer for {@code w × h} RGBA pixels, reallocating only on a size change. */
+    private FrameLayout layout;
+
+    /**
+     * Ensures a buffer for {@code w × h} RGBA pixels laid out by {@link FrameLayout} (64-byte aligned start and
+     * rows, FFmpeg's padding after the last row), reallocating only on a size change.
+     */
     void prepare(int w, int h) {
-        int bytes = w * h * 4;
-        if (pixels == null || pixels.capacity() != bytes) {
-            pixels = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
+        if (layout == null || layout.width() != w || layout.height() != h) {
+            layout = FrameLayout.rgba(w, h);
+            pixels = ByteBuffer.allocateDirect(layout.bufferBytes() + FrameLayout.LINESIZE_ALIGN - 1)
+                    .alignedSlice(FrameLayout.LINESIZE_ALIGN).order(ByteOrder.nativeOrder());
         }
         width = w;
         height = h;
         pixels.clear();
+    }
+
+    /** @return bytes per row (a multiple of 64, at least {@code width·4}) */
+    public int stride() {
+        return layout.stride();
+    }
+
+    /** @return the buffer layout */
+    public FrameLayout layout() {
+        return layout;
+    }
+
+    /** @return the whole buffer including the padding, position 0 (for the scaler) */
+    ByteBuffer buffer() {
+        return pixels.clear();
     }
 
     /** Sets the timing after the pixels were written. */
@@ -39,9 +60,9 @@ public final class VideoFrame {
         return generation;
     }
 
-    /** @return the RGBA pixels, position 0, limit {@code width·height·4} */
+    /** @return the RGBA rows, position 0, limit {@code stride·height}; row {@code y} starts at {@code y·stride} */
     public ByteBuffer pixels() {
-        return pixels.clear();
+        return pixels.clear().limit(layout.imageBytes());
     }
 
     public int width() {

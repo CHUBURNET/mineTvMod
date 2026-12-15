@@ -20,12 +20,33 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import org.chubur.mineTV.client.config.MineTvSettings;
+import org.chubur.mineTV.config.ClientConfig;
+import org.chubur.mineTV.render.ViewCone;
+import net.minecraft.client.Camera;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3fc;
+import org.chubur.mineTV.client.gui.MineTvMenuScreen;
+import org.chubur.mineTV.client.gui.MineTvOptionsScreen;
+import org.chubur.mineTV.client.render.SelectionOutline;
+import org.chubur.mineTV.client.state.ClientScreen;
+import org.chubur.mineTV.protocol.data.ScreenData;
+import org.chubur.mineTV.protocol.packet.C2SPacket;
+import org.jspecify.annotations.Nullable;
 import org.chubur.mineTV.client.debug.AutoTest;
 import org.chubur.mineTV.client.debug.DebugOverlay;
 import org.chubur.mineTV.client.debug.SyncTestClient;
 import org.chubur.mineTV.client.ffmpeg.NativeFfmpeg;
 import org.chubur.mineTV.client.player.PlaybackTarget;
 import org.chubur.mineTV.client.player.ScreenPlayers;
+import org.chubur.mineTV.client.player.ScreenActivity;
 import org.chubur.mineTV.client.player.ScreenTargets;
 import org.chubur.mineTV.client.MineTVClient;
 import org.chubur.mineTV.client.net.ClientSession;
@@ -36,15 +57,26 @@ import org.chubur.mineTV.protocol.packet.S2CPacket.HelloAck;
 /** Fabric client wiring: connection lifecycle, payload receiver, tick, rendering hooks, client commands. */
 public final class FabricClientHooks {
     private static final ScreenPlayers PLAYERS = new ScreenPlayers();
+    private static final ScreenActivity ACTIVITY = new ScreenActivity();
+    private static final org.chubur.mineTV.client.debug.@Nullable M7Test M7 =
+            org.chubur.mineTV.client.debug.M7Test.fromSystemProperties(PLAYERS);
+
+    /** @return the client's screen players (debug and auto-test use) */
+    public static ScreenPlayers players() {
+        return PLAYERS;
+    }
     private static final AutoTest AUTO_TEST = AutoTest.fromSystemProperties();
     private static final SyncTestClient SYNC_TEST = SyncTestClient.fromSystemProperties();
     private static final DebugOverlay DEBUG = new DebugOverlay(PLAYERS);
+    /** set by {@code /mtvclient options}; opened on the next tick, after the chat screen has closed */
+    private static volatile boolean openOptions;
 
     private FabricClientHooks() {
     }
 
     public static void init() {
-        NativeFfmpeg.start(FabricLoader.getInstance().getGameDir());
+        MineTvSettings.load(FabricLoader.getInstance().getConfigDir());
+        NativeFfmpeg.start(FabricLoader.getInstance().getGameDir(), MineTvSettings.config().ffmpegLibraryPath);
         PLAYERS.setReporter(packet -> {
             ClientSession session = MineTVClient.session();
             if (session != null) {
@@ -73,6 +105,12 @@ public final class FabricClientHooks {
                     packet -> ClientPlayNetworking.send(new MineTvPayload(PacketCodec.encode(packet))),
                     MineTVClient.capabilities());
             session.setSettingHandler(setting -> PLAYERS.onClientSetting(session, setting, DEBUG.lookedAt(client)));
+            session.setMenuHandler(open -> {
+                if (session.screens().get(open.screenId()) != null) {
+                    org.slf4j.LoggerFactory.getLogger("MineTV/menu").info("Menu opened for screen {}", open.screenId());
+                    client.gui.setScreen(new MineTvMenuScreen(open.screenId(), session, PLAYERS));
+                }
+            });
             MineTVClient.setSession(session);
             // Fabric servers announce channels during configuration; Paper announces them via
             // minecraft:register after join, handled by the REGISTER event below.
@@ -88,24 +126,77 @@ public final class FabricClientHooks {
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             MineTVClient.setSession(null);
-            PLAYERS.closeAll();
+            client.execute(() -> { // the event comes on the network thread
+                PLAYERS.closeAll();
+                ACTIVITY.reset();
+            });
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> PLAYERS.closeAll());
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (openOptions && client.gui.screen() == null) {
+                openOptions = false;
+                client.gui.setScreen(new MineTvOptionsScreen(null));
+            }
             ClientSession session = MineTVClient.session();
             if (session != null) {
                 session.tick();
             }
             updatePlayers(client, session);
+            if (M7 != null) {
+                M7.tick(client);
+            }
         });
 
         // Texture uploads happen after extraction, before the frame graph opens any render pass.
         LevelExtractionEvents.END_EXTRACTION.register(context -> PLAYERS.uploadFrames());
-        LevelRenderEvents.COLLECT_SUBMITS.register(context -> PLAYERS.submit(context.submitNodeCollector(),
-                context.poseStack(), context.levelState().cameraRenderState.pos));
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+            PLAYERS.submit(context.submitNodeCollector(), context.poseStack(), context.levelState().cameraRenderState.pos);
+            ClientSession session = MineTVClient.session();
+            Minecraft mc = Minecraft.getInstance();
+            if (session != null && mc.level != null) {
+                SelectionOutline.submit(context.submitNodeCollector(), context.poseStack(),
+                        context.levelState().cameraRenderState.pos, session.selection(),
+                        mc.level.dimension().identifier().toString());
+            }
+        });
+        UseBlockCallback.EVENT.register(FabricClientHooks::onUseBlock);
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> registerCommands(dispatcher));
+    }
+
+    /**
+     * Shift + right-click on any block of a screen (MOD_PROMPT §7): cancelled on the client (FAIL sends no
+     * packet, so nothing is placed or used) and answered by the server's {@code OpenMenu}.
+     */
+    private static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
+        if (!level.isClientSide() || !player.isShiftKeyDown()) {
+            return InteractionResult.PASS;
+        }
+        ClientSession session = MineTVClient.session();
+        if (session == null || !session.isActive()) {
+            return InteractionResult.PASS;
+        }
+        UUID id = screenAt(session, level.dimension().identifier().toString(), hit.getBlockPos());
+        if (id == null) {
+            return InteractionResult.PASS;
+        }
+        if (hand == InteractionHand.MAIN_HAND) {
+            session.send(new C2SPacket.OpenMenuRequest(id));
+        }
+        return InteractionResult.FAIL;
+    }
+
+    /** @return the screen whose block box contains {@code pos}, or null */
+    static @Nullable UUID screenAt(ClientSession session, String dimension, net.minecraft.core.BlockPos pos) {
+        for (ClientScreen s : session.screens().all()) {
+            ScreenData d = s.data();
+            if (d.dimension().equals(dimension) && pos.getX() >= d.minX() && pos.getX() <= d.maxX()
+                    && pos.getY() >= d.minY() && pos.getY() <= d.maxY() && pos.getZ() >= d.minZ() && pos.getZ() <= d.maxZ()) {
+                return d.screenId();
+            }
+        }
+        return null;
     }
 
     private static void updatePlayers(Minecraft client, ClientSession session) {
@@ -126,6 +217,19 @@ public final class FabricClientHooks {
         if (SYNC_TEST != null) {
             SYNC_TEST.tick(client, session);
         }
+        // MOD_PROMPT §6: which screens decode video, which only audio, which are released
+        Camera camera = client.gameRenderer.mainCamera();
+        if (camera.isInitialized()) {
+            Vec3 eye = camera.position();
+            Vector3fc fwd = camera.forwardVector();
+            double aspect = client.getWindow().getHeight() > 0
+                    ? (double) client.getWindow().getWidth() / client.getWindow().getHeight() : 16 / 9.0;
+            double[] e = {eye.x, eye.y, eye.z};
+            ViewCone cone = ViewCone.of(e, new double[] {fwd.x(), fwd.y(), fwd.z()}, camera.getFov(), aspect,
+                    ScreenActivity.VIEW_MARGIN_DEG);
+            ClientConfig cfg = MineTvSettings.config();
+            targets = ACTIVITY.apply(targets, cone, e, cfg.maxActiveScreens, cfg.maxRenderDistance, System.nanoTime());
+        }
         if (PLAYERS.takeUnavailableWarning(!targets.isEmpty())) {
             client.player.sendSystemMessage(Component.translatable("minetv.ffmpeg.unavailable"));
         }
@@ -135,6 +239,10 @@ public final class FabricClientHooks {
 
     private static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         dispatcher.register(literal("mtvclient")
+                .then(literal("options").executes(ctx -> {
+                    openOptions = true;
+                    return 1;
+                }))
                 .then(literal("debug").executes(ctx -> {
                     boolean on = DEBUG.toggle();
                     ctx.getSource().sendFeedback(Component.translatable(on ? "minetv.debug.on" : "minetv.debug.off"));

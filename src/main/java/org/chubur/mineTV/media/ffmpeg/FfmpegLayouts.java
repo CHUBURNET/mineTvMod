@@ -21,6 +21,7 @@ public final class FfmpegLayouts {
     public static final int AVFILTER_MAJOR = 11;
 
     // AVFormatContext
+    public static final long FMT_PB = 32;                // AVIOContext * (custom I/O when set before open)
     public static final long FMT_NB_STREAMS = 44;        // unsigned int
     public static final long FMT_STREAMS = 48;           // AVStream **
     public static final long FMT_START_TIME = 96;        // int64_t, AV_TIME_BASE units
@@ -28,6 +29,9 @@ public final class FfmpegLayouts {
     public static final long FMT_PROBESIZE = 136;        // int64_t, default 5 000 000
     public static final long FMT_FPS_PROBE_SIZE = 208;   // int, default -1
     public static final long FMT_INTERRUPT_CALLBACK = 216; // AVIOInterruptCB { int (*callback)(void*); void *opaque; }
+    public static final long FMT_DUMP_SEPARATOR = 440;   // uint8_t *, default ", "
+    public static final long FMT_IO_OPEN = 448;          // int (*io_open)(AVFormatContext*, AVIOContext**, const char*, int, AVDictionary**)
+    public static final long FMT_IO_CLOSE2 = 456;        // int (*io_close2)(AVFormatContext*, AVIOContext*)
 
     // AVStream
     public static final long STREAM_INDEX = 8;           // int
@@ -35,6 +39,8 @@ public final class FfmpegLayouts {
     public static final long STREAM_TIME_BASE = 32;      // AVRational {int num, int den}
     public static final long STREAM_START_TIME = 40;     // int64_t
     public static final long STREAM_DURATION = 48;       // int64_t
+    public static final long STREAM_DISPOSITION = 64;    // int (AV_DISPOSITION_*)
+    public static final long STREAM_METADATA = 80;       // AVDictionary *
     public static final long STREAM_AVG_FRAME_RATE = 88; // AVRational
 
     // AVCodecParameters
@@ -55,9 +61,17 @@ public final class FfmpegLayouts {
     // AVPacket
     public static final long PKT_PTS = 8;                // int64_t
     public static final long PKT_DTS = 16;               // int64_t
+    public static final long PKT_DATA = 24;              // uint8_t *
     public static final long PKT_SIZE = 32;              // int
     public static final long PKT_STREAM_INDEX = 36;      // int
+    public static final long PKT_FLAGS = 40;             // int (AV_PKT_FLAG_*)
+    public static final int PKT_FLAG_KEY = 0x0001;       // AV_PKT_FLAG_KEY
     public static final long PKT_DURATION = 64;          // int64_t
+    public static final long PKT_POS = 72;               // int64_t, byte position in the input, -1 if unknown
+
+    // AVIOContext (avio.h)
+    public static final long AVIO_BUFFER = 8;            // unsigned char * (after const AVClass *av_class)
+    public static final long AVIO_OPAQUE = 40;           // void *
 
     // AVFrame
     public static final long FRAME_DATA = 0;             // uint8_t *data[8]
@@ -81,6 +95,8 @@ public final class FfmpegLayouts {
     public static final int MEDIA_VIDEO = 0;
     /** {@code AVMEDIA_TYPE_AUDIO}. */
     public static final int MEDIA_AUDIO = 1;
+    /** {@code AVMEDIA_TYPE_SUBTITLE}. */
+    public static final int MEDIA_SUBTITLE = 3;
     /** {@code AVSEEK_FLAG_BACKWARD}. */
     public static final int SEEK_BACKWARD = 1;
     /** {@code AVERROR_EOF} = -MKTAG('E','O','F',' '). */

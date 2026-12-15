@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="420" viewBox="0 0 920 420" font-family="Segoe UI, Arial, sans-serif">
+<rect width="920" height="420" fill="#ffffff"/>
+<text x="70" y="26" font-size="16" font-weight="700" fill="#191919">Нативная память при создании и удалении экрана, 200 циклов</text>
+<line x1="70" x2="690" y1="360.0" y2="360.0" stroke="#e6e6e6"/>
+<text x="62" y="364.0" font-size="11" fill="#666666" text-anchor="end">+0</text>
+<line x1="70" x2="690" y1="313.3" y2="313.3" stroke="#e6e6e6"/>
+<text x="62" y="317.3" font-size="11" fill="#666666" text-anchor="end">+50</text>
+<line x1="70" x2="690" y1="266.7" y2="266.7" stroke="#e6e6e6"/>
+<text x="62" y="270.7" font-size="11" fill="#666666" text-anchor="end">+100</text>
+<line x1="70" x2="690" y1="220.0" y2="220.0" stroke="#e6e6e6"/>
+<text x="62" y="224.0" font-size="11" fill="#666666" text-anchor="end">+150</text>
+<line x1="70" x2="690" y1="173.3" y2="173.3" stroke="#e6e6e6"/>
+<text x="62" y="177.3" font-size="11" fill="#666666" text-anchor="end">+200</text>
+<line x1="70" x2="690" y1="126.7" y2="126.7" stroke="#e6e6e6"/>
+<text x="62" y="130.7" font-size="11" fill="#666666" text-anchor="end">+250</text>
+<line x1="70" x2="690" y1="80.0" y2="80.0" stroke="#e6e6e6"/>
+<text x="62" y="84.0" font-size="11" fill="#666666" text-anchor="end">+300</text>
+<text x="132.0" y="378" font-size="11" fill="#666666" text-anchor="middle">20</text>
+<text x="194.0" y="378" font-size="11" fill="#666666" text-anchor="middle">40</text>
+<text x="256.0" y="378" font-size="11" fill="#666666" text-anchor="middle">60</text>
+<text x="318.0" y="378" font-size="11" fill="#666666" text-anchor="middle">80</text>
+<text x="380.0" y="378" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<text x="442.0" y="378" font-size="11" fill="#666666" text-anchor="middle">120</text>
+<text x="504.0" y="378" font-size="11" fill="#666666" text-anchor="middle">140</text>
+<text x="566.0" y="378" font-size="11" fill="#666666" text-anchor="middle">160</text>
+<text x="628.0" y="378" font-size="11" fill="#666666" text-anchor="middle">180</text>
+<text x="690.0" y="378" font-size="11" fill="#666666" text-anchor="middle">200</text>
+<text x="380.0" y="400" font-size="11" fill="#666666" text-anchor="middle">цикл</text>
+<text x="20" y="220.0" font-size="11" fill="#666666" text-anchor="middle" transform="rotate(-90 20 220.0)">МБ относительно 20-го цикла</text>
+<path d="M132.0,360.0 L147.5,359.3 L163.0,353.3 L178.5,345.2 L194.0,304.5 L209.5,317.3 L225.0,296.2 L240.5,290.4 L256.0,286.7 L271.5,306.6 L287.0,301.4 L302.5,327.5 L318.0,269.9 L333.5,278.6 L349.0,268.4 L364.5,264.3 L380.0,240.1 L395.5,289.9 L411.0,241.2 L426.5,231.4 L442.0,217.8 L457.5,223.7 L473.0,214.5 L488.5,207.5 L504.0,203.3 L519.5,197.3 L535.0,191.6 L550.5,172.0 L566.0,179.8 L581.5,173.9 L597.0,163.3 L612.5,154.8 L628.0,152.3 L643.5,142.2 L659.0,136.2 L674.5,128.9 L690.0,124.5" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="132.0" cy="360.0" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 20: +0 МБ</title></circle>
+<circle cx="147.5" cy="359.3" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 25: +1 МБ</title></circle>
+<circle cx="163.0" cy="353.3" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 30: +7 МБ</title></circle>
+<circle cx="178.5" cy="345.2" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 35: +16 МБ</title></circle>
+<circle cx="194.0" cy="304.5" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 40: +60 МБ</title></circle>
+<circle cx="209.5" cy="317.3" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 45: +46 МБ</title></circle>
+<circle cx="225.0" cy="296.2" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 50: +68 МБ</title></circle>
+<circle cx="240.5" cy="290.4" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 55: +75 МБ</title></circle>
+<circle cx="256.0" cy="286.7" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 60: +78 МБ</title></circle>
+<circle cx="271.5" cy="306.6" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 65: +57 МБ</title></circle>
+<circle cx="287.0" cy="301.4" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 70: +63 МБ</title></circle>
+<circle cx="302.5" cy="327.5" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 75: +35 МБ</title></circle>
+<circle cx="318.0" cy="269.9" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 80: +96 МБ</title></circle>
+<circle cx="333.5" cy="278.6" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 85: +87 МБ</title></circle>
+<circle cx="349.0" cy="268.4" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 90: +98 МБ</title></circle>
+<circle cx="364.5" cy="264.3" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 95: +102 МБ</title></circle>
+<circle cx="380.0" cy="240.1" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 100: +128 МБ</title></circle>
+<circle cx="395.5" cy="289.9" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 105: +75 МБ</title></circle>
+<circle cx="411.0" cy="241.2" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 110: +127 МБ</title></circle>
+<circle cx="426.5" cy="231.4" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 115: +138 МБ</title></circle>
+<circle cx="442.0" cy="217.8" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 120: +152 МБ</title></circle>
+<circle cx="457.5" cy="223.7" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 125: +146 МБ</title></circle>
+<circle cx="473.0" cy="214.5" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 130: +156 МБ</title></circle>
+<circle cx="488.5" cy="207.5" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 135: +163 МБ</title></circle>
+<circle cx="504.0" cy="203.3" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 140: +168 МБ</title></circle>
+<circle cx="519.5" cy="197.3" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 145: +174 МБ</title></circle>
+<circle cx="535.0" cy="191.6" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 150: +180 МБ</title></circle>
+<circle cx="550.5" cy="172.0" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 155: +201 МБ</title></circle>
+<circle cx="566.0" cy="179.8" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 160: +193 МБ</title></circle>
+<circle cx="581.5" cy="173.9" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 165: +199 МБ</title></circle>
+<circle cx="597.0" cy="163.3" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 170: +211 МБ</title></circle>
+<circle cx="612.5" cy="154.8" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 175: +220 МБ</title></circle>
+<circle cx="628.0" cy="152.3" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 180: +222 МБ</title></circle>
+<circle cx="643.5" cy="142.2" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 185: +233 МБ</title></circle>
+<circle cx="659.0" cy="136.2" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 190: +240 МБ</title></circle>
+<circle cx="674.5" cy="128.9" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 195: +248 МБ</title></circle>
+<circle cx="690.0" cy="124.5" r="8" fill="transparent"><title>до: 13 потоков декодера, цикл 200: +252 МБ</title></circle>
+<text x="700.0" y="128.5" font-size="12" fill="#191919"><tspan fill="#257de0">━</tspan> до: 13 потоков декодера: +252 МБ</text>
+<text x="70" y="62" font-size="12" fill="#191919"><tspan fill="#257de0">━</tspan> до: 13 потоков декодера</text>
+<path d="M132.0,360.0 L147.5,343.5 L163.0,340.9 L178.5,317.6 L194.0,335.9 L209.5,324.6 L225.0,299.7 L240.5,295.7 L256.0,294.2 L271.5,315.2 L287.0,292.1 L302.5,287.9 L318.0,284.5 L333.5,277.6 L349.0,273.2 L364.5,271.3 L380.0,265.1 L395.5,262.0 L411.0,259.3 L426.5,280.7 L442.0,252.6 L457.5,249.8 L473.0,248.4 L488.5,247.1 L504.0,242.7 L519.5,240.4 L535.0,237.0 L550.5,233.6 L566.0,230.8 L581.5,227.5 L597.0,224.0 L612.5,220.8 L628.0,219.1 L643.5,248.7 L659.0,223.5 L674.5,219.9 L690.0,241.9" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="132.0" cy="360.0" r="8" fill="transparent"><title>после: 4 потока, цикл 20: +0 МБ</title></circle>
+<circle cx="147.5" cy="343.5" r="8" fill="transparent"><title>после: 4 потока, цикл 25: +18 МБ</title></circle>
+<circle cx="163.0" cy="340.9" r="8" fill="transparent"><title>после: 4 потока, цикл 30: +20 МБ</title></circle>
+<circle cx="178.5" cy="317.6" r="8" fill="transparent"><title>после: 4 потока, цикл 35: +45 МБ</title></circle>
+<circle cx="194.0" cy="335.9" r="8" fill="transparent"><title>после: 4 потока, цикл 40: +26 МБ</title></circle>
+<circle cx="209.5" cy="324.6" r="8" fill="transparent"><title>после: 4 потока, цикл 45: +38 МБ</title></circle>
+<circle cx="225.0" cy="299.7" r="8" fill="transparent"><title>после: 4 потока, цикл 50: +65 МБ</title></circle>
+<circle cx="240.5" cy="295.7" r="8" fill="transparent"><title>после: 4 потока, цикл 55: +69 МБ</title></circle>
+<circle cx="256.0" cy="294.2" r="8" fill="transparent"><title>после: 4 потока, цикл 60: +70 МБ</title></circle>
+<circle cx="271.5" cy="315.2" r="8" fill="transparent"><title>после: 4 потока, цикл 65: +48 МБ</title></circle>
+<circle cx="287.0" cy="292.1" r="8" fill="transparent"><title>после: 4 потока, цикл 70: +73 МБ</title></circle>
+<circle cx="302.5" cy="287.9" r="8" fill="transparent"><title>после: 4 потока, цикл 75: +77 МБ</title></circle>
+<circle cx="318.0" cy="284.5" r="8" fill="transparent"><title>после: 4 потока, цикл 80: +81 МБ</title></circle>
+<circle cx="333.5" cy="277.6" r="8" fill="transparent"><title>после: 4 потока, цикл 85: +88 МБ</title></circle>
+<circle cx="349.0" cy="273.2" r="8" fill="transparent"><title>после: 4 потока, цикл 90: +93 МБ</title></circle>
+<circle cx="364.5" cy="271.3" r="8" fill="transparent"><title>после: 4 потока, цикл 95: +95 МБ</title></circle>
+<circle cx="380.0" cy="265.1" r="8" fill="transparent"><title>после: 4 потока, цикл 100: +102 МБ</title></circle>
+<circle cx="395.5" cy="262.0" r="8" fill="transparent"><title>после: 4 потока, цикл 105: +105 МБ</title></circle>
+<circle cx="411.0" cy="259.3" r="8" fill="transparent"><title>после: 4 потока, цикл 110: +108 МБ</title></circle>
+<circle cx="426.5" cy="280.7" r="8" fill="transparent"><title>после: 4 потока, цикл 115: +85 МБ</title></circle>
+<circle cx="442.0" cy="252.6" r="8" fill="transparent"><title>после: 4 потока, цикл 120: +115 МБ</title></circle>
+<circle cx="457.5" cy="249.8" r="8" fill="transparent"><title>после: 4 потока, цикл 125: +118 МБ</title></circle>
+<circle cx="473.0" cy="248.4" r="8" fill="transparent"><title>после: 4 потока, цикл 130: +120 МБ</title></circle>
+<circle cx="488.5" cy="247.1" r="8" fill="transparent"><title>после: 4 потока, цикл 135: +121 МБ</title></circle>
+<circle cx="504.0" cy="242.7" r="8" fill="transparent"><title>после: 4 потока, цикл 140: +126 МБ</title></circle>
+<circle cx="519.5" cy="240.4" r="8" fill="transparent"><title>после: 4 потока, цикл 145: +128 МБ</title></circle>
+<circle cx="535.0" cy="237.0" r="8" fill="transparent"><title>после: 4 потока, цикл 150: +132 МБ</title></circle>
+<circle cx="550.5" cy="233.6" r="8" fill="transparent"><title>после: 4 потока, цикл 155: +135 МБ</title></circle>
+<circle cx="566.0" cy="230.8" r="8" fill="transparent"><title>после: 4 потока, цикл 160: +138 МБ</title></circle>
+<circle cx="581.5" cy="227.5" r="8" fill="transparent"><title>после: 4 потока, цикл 165: +142 МБ</title></circle>
+<circle cx="597.0" cy="224.0" r="8" fill="transparent"><title>после: 4 потока, цикл 170: +146 МБ</title></circle>
+<circle cx="612.5" cy="220.8" r="8" fill="transparent"><title>после: 4 потока, цикл 175: +149 МБ</title></circle>
+<circle cx="628.0" cy="219.1" r="8" fill="transparent"><title>после: 4 потока, цикл 180: +151 МБ</title></circle>
+<circle cx="643.5" cy="248.7" r="8" fill="transparent"><title>после: 4 потока, цикл 185: +119 МБ</title></circle>
+<circle cx="659.0" cy="223.5" r="8" fill="transparent"><title>после: 4 потока, цикл 190: +146 МБ</title></circle>
+<circle cx="674.5" cy="219.9" r="8" fill="transparent"><title>после: 4 потока, цикл 195: +150 МБ</title></circle>
+<circle cx="690.0" cy="241.9" r="8" fill="transparent"><title>после: 4 потока, цикл 200: +126 МБ</title></circle>
+<text x="700.0" y="245.9" font-size="12" fill="#191919"><tspan fill="#f47230">━</tspan> после: 4 потока: +126 МБ</text>
+<text x="261" y="62" font-size="12" fill="#191919"><tspan fill="#f47230">━</tspan> после: 4 потока</text>
+</svg>

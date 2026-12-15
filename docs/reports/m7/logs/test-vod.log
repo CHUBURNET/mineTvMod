@@ -1,0 +1,33 @@
+
+> Configure project :
+Fabric Loom: 1.20.2
+
+> Task :compileJava UP-TO-DATE
+> Task :extractFfmpegNatives UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :compileClientJava UP-TO-DATE
+> Task :processClientResources NO-SOURCE
+> Task :clientClasses UP-TO-DATE
+> Task :compileTestJava UP-TO-DATE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+
+> Task :test
+
+TwitchNetworkTest > vod() STANDARD_OUT
+    [net] Twitch vod: resolved | 'fps_shaka — ブレインスリープ アイススケート編 #PR' 5886 s, variants [1080p 720p 480p 360p 160p], expires in 1199 min
+    [23:32:13] [MineTV demux/INFO]: Opened https://d3vd9lfkzbru3h.cloudfront.net/311776b2a5a7…/chunked/index-dvr.m3u8 in 318 ms: video=1 audio=0 duration=5886.3s
+    [net] Twitch vod: played | 1080p from 60 s, first frame 59993 ms; start 667 ms, 240 frames, 1920x1080, h264+aac, A/V shown−clock frames=239 drop=0 offset mean=+8.7ms max|.|=16.7ms window-p95 median=9.2ms worst=16.7ms
+
+[Incubating] Problems report is available at: file:///<project>/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 14s
+6 actionable tasks: 1 executed, 5 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html

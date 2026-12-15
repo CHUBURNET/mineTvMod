@@ -1,0 +1,17 @@
+[hwmem hw-default] SAMPLE phase=start private=245 gpu=-
+[hwmem hw-default] POOL cycle=1 decoder=d3d11va codec=h264 size=1920x1080 pool=[20,1920,1088,1] shown=2056 peak=982
+[hwmem hw-default] SAMPLE phase=playing1 private=974 gpu=dc52:385/167
+[hwmem hw-default] SAMPLE phase=closed1 private=618 gpu=dc52:25/166
+[hwmem hw-default] POOL cycle=2 decoder=d3d11va codec=h264 size=1920x1080 pool=[20,1920,1088,1] shown=2096 peak=1114
+[hwmem hw-default] SAMPLE phase=playing2 private=1096 gpu=dc52:385/167
+[hwmem hw-default] SAMPLE phase=closed2 private=624 gpu=dc52:25/166
+[hwmem hw-default] POOL cycle=3 decoder=d3d11va codec=h264 size=1920x1080 pool=[20,1920,1088,1] shown=2098 peak=1127
+[hwmem hw-default] SAMPLE phase=playing3 private=1109 gpu=dc52:385/176
+[hwmem hw-default] SAMPLE phase=closed3 private=820 gpu=dc52:25/175
+[hwmem hw-default] POOL cycle=4 decoder=d3d11va codec=h264 size=1920x1080 pool=[20,1920,1088,1] shown=2095 peak=1304
+[hwmem hw-default] SAMPLE phase=playing4 private=1299 gpu=dc52:385/173
+[hwmem hw-default] SAMPLE phase=closed4 private=630 gpu=dc52:25/172
+[hwmem hw-default] POOL cycle=5 decoder=d3d11va codec=h264 size=1920x1080 pool=[20,1920,1088,1] shown=2005 peak=1114
+[hwmem hw-default] SAMPLE phase=playing5 private=1110 gpu=dc52:385/176
+[hwmem hw-default] SAMPLE phase=closed5 private=636 gpu=dc52:25/175
+# gpu=<adapter LUID tail>:<dedicated MB>/<shared MB>; dc52 = adapter 0 (RTX 4060), 1278 = adapter 1 (UHD 730); pool=[surfaces,width,height,decoder threads]

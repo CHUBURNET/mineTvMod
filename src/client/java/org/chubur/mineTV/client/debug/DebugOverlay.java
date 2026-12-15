@@ -54,6 +54,7 @@ public final class DebugOverlay {
 
     /** HUD element callback. */
     public void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+        extractSelectionProblem(graphics);
         if (!enabled) {
             return;
         }
@@ -72,5 +73,22 @@ public final class DebugOverlay {
             graphics.text(font, line, 4, y, TEXT, false);
             y += font.lineHeight + 1;
         }
+    }
+
+    /** The problem of an invalid wand selection (MOD_PROMPT §6), in red above the hotbar. */
+    private static void extractSelectionProblem(GuiGraphicsExtractor graphics) {
+        Minecraft mc = Minecraft.getInstance();
+        var session = MineTVClient.session();
+        var sel = session == null ? null : session.selection();
+        if (sel == null || mc.level == null || sel.valid() || sel.problem().isEmpty()
+                || !sel.dimension().equals(mc.level.dimension().identifier().toString())) {
+            return;
+        }
+        Component text = Component.translatableWithFallback(sel.problem(), sel.problem());
+        int w = mc.font.width(text);
+        int x = (graphics.guiWidth() - w) / 2;
+        int y = graphics.guiHeight() - 72;
+        graphics.fill(x - 3, y - 2, x + w + 3, y + mc.font.lineHeight + 1, BACKDROP);
+        graphics.text(mc.font, text, x, y, 0xFFFF5555, false);
     }
 }

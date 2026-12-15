@@ -28,6 +28,7 @@ public final class Ffmpeg {
     private final MethodHandle swresampleVersion;
     private final MethodHandle avfilterVersion;
     private final MethodHandle avGetSampleFmtName;
+    private final MethodHandle avcodecGetName;
     private final MethodHandle avChannelLayoutDescribe;
     private final MethodHandle avfilterGetByName;
     private final MethodHandle avfilterGraphAlloc;
@@ -45,6 +46,13 @@ public final class Ffmpeg {
     private final MethodHandle avOptSetInt;
     private final MethodHandle avOptSet;
     private final MethodHandle avGetPixFmt;
+    private final MethodHandle avOptPtr;
+    private final MethodHandle avHwdeviceFindTypeByName;
+    private final MethodHandle avHwdeviceCtxCreate;
+    private final MethodHandle avBufferRef;
+    private final MethodHandle avBufferUnref;
+    private final MethodHandle avHwframeTransferData;
+    private final MethodHandle avcodecGetHwConfig;
     private final MethodHandle avGetSampleFmt;
     private final MethodHandle avChannelLayoutDefault;
     private final MethodHandle avChannelLayoutUninit;
@@ -61,6 +69,11 @@ public final class Ffmpeg {
     private final MethodHandle avformatSeekFile;
     private final MethodHandle avformatCloseInput;
     private final MethodHandle avformatFreeContext;
+    private final MethodHandle avMalloc;
+    private final MethodHandle avFree;
+    private final MethodHandle avioAllocContext;
+    private final MethodHandle avioContextFree;
+    private final MethodHandle avDictGet;
 
     private final MethodHandle avcodecFindDecoder;
     private final MethodHandle avcodecAllocContext3;
@@ -102,6 +115,7 @@ public final class Ffmpeg {
         swresampleVersion = b.bind("swresample_version", FunctionDescriptor.of(JAVA_INT));
         avfilterVersion = b.bind("avfilter_version", FunctionDescriptor.of(JAVA_INT));
         avGetSampleFmtName = b.bind("av_get_sample_fmt_name", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+        avcodecGetName = b.bind("avcodec_get_name", FunctionDescriptor.of(ADDRESS, JAVA_INT));
         avChannelLayoutDescribe = b.bind("av_channel_layout_describe",
                 FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG));
         avfilterGetByName = b.bind("avfilter_get_by_name", FunctionDescriptor.of(ADDRESS, ADDRESS));
@@ -122,6 +136,15 @@ public final class Ffmpeg {
         avOptSetInt = b.bind("av_opt_set_int", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, JAVA_INT));
         avOptSet = b.bind("av_opt_set", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT));
         avGetPixFmt = b.bind("av_get_pix_fmt", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+        avOptPtr = b.bind("av_opt_ptr", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+        avHwdeviceFindTypeByName = b.bind("av_hwdevice_find_type_by_name", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+        avHwdeviceCtxCreate = b.bind("av_hwdevice_ctx_create", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT,
+                ADDRESS, ADDRESS, JAVA_INT));
+        avBufferRef = b.bind("av_buffer_ref", FunctionDescriptor.of(ADDRESS, ADDRESS));
+        avBufferUnref = b.bind("av_buffer_unref", FunctionDescriptor.ofVoid(ADDRESS));
+        avHwframeTransferData = b.bind("av_hwframe_transfer_data", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS,
+                JAVA_INT));
+        avcodecGetHwConfig = b.bind("avcodec_get_hw_config", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_INT));
         avGetSampleFmt = b.bind("av_get_sample_fmt", FunctionDescriptor.of(JAVA_INT, ADDRESS));
         avChannelLayoutDefault = b.bind("av_channel_layout_default", FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT));
         avChannelLayoutUninit = b.bind("av_channel_layout_uninit", FunctionDescriptor.ofVoid(ADDRESS));
@@ -141,6 +164,12 @@ public final class Ffmpeg {
                 FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_INT));
         avformatCloseInput = b.bind("avformat_close_input", FunctionDescriptor.ofVoid(ADDRESS));
         avformatFreeContext = b.bind("avformat_free_context", FunctionDescriptor.ofVoid(ADDRESS));
+        avMalloc = b.bind("av_malloc", FunctionDescriptor.of(ADDRESS, JAVA_LONG));
+        avFree = b.bind("av_free", FunctionDescriptor.ofVoid(ADDRESS));
+        avioAllocContext = b.bind("avio_alloc_context", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_INT, JAVA_INT,
+                ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+        avioContextFree = b.bind("avio_context_free", FunctionDescriptor.ofVoid(ADDRESS));
+        avDictGet = b.bind("av_dict_get", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT));
 
         avcodecFindDecoder = b.bind("avcodec_find_decoder", FunctionDescriptor.of(ADDRESS, JAVA_INT));
         avcodecAllocContext3 = b.bind("avcodec_alloc_context3", FunctionDescriptor.of(ADDRESS, ADDRESS));
@@ -247,6 +276,21 @@ public final class Ffmpeg {
     public int dictSet(MemorySegment dictPtr, String key, String value, Arena arena) {
         try {
             return (int) avDictSet.invokeExact(dictPtr, arena.allocateFrom(key), arena.allocateFrom(value), 0);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /** {@code av_dict_get(dict, key, NULL, 0)}; @return the value or null */
+    public String dictGet(MemorySegment dict, String key) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment e = (MemorySegment) avDictGet.invokeExact(dict, arena.allocateFrom(key), MemorySegment.NULL,
+                    0);
+            if (e.equals(MemorySegment.NULL)) {
+                return null;
+            }
+            MemorySegment v = e.reinterpret(16).get(ADDRESS, 8);
+            return v.equals(MemorySegment.NULL) ? null : v.reinterpret(Integer.MAX_VALUE).getString(0);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -421,6 +465,60 @@ public final class Ffmpeg {
         }
     }
 
+    // ================================================================== custom I/O
+
+    /**
+     * Allocates a read-only {@code AVIOContext} whose data comes from {@code readPacket}
+     * ({@code int read(void *opaque, uint8_t *buf, int size)}), not seekable. Free it with {@link #ioFree}.
+     *
+     * @param bufferSize internal buffer size (allocated with {@code av_malloc}, owned by the context)
+     */
+    public MemorySegment ioAlloc(int bufferSize, MemorySegment readPacket) {
+        return ioAlloc(bufferSize, MemorySegment.NULL, readPacket, MemorySegment.NULL);
+    }
+
+    /**
+     * {@code avio_alloc_context} for reading with an {@code av_malloc}ed buffer.
+     *
+     * @param opaque     passed to the callbacks
+     * @param readPacket {@code int (*)(void *opaque, uint8_t *buf, int size)}
+     * @param seek       {@code int64_t (*)(void *opaque, int64_t offset, int whence)}, or NULL (not seekable)
+     * @return the context, or NULL
+     */
+    public MemorySegment ioAlloc(int bufferSize, MemorySegment opaque, MemorySegment readPacket, MemorySegment seek) {
+        try {
+            MemorySegment buf = (MemorySegment) avMalloc.invokeExact((long) bufferSize);
+            if (buf.equals(MemorySegment.NULL)) {
+                return MemorySegment.NULL;
+            }
+            MemorySegment io = (MemorySegment) avioAllocContext.invokeExact(buf, bufferSize, 0, opaque,
+                    readPacket, MemorySegment.NULL, seek);
+            if (io.equals(MemorySegment.NULL)) {
+                avFree.invokeExact(buf);
+                return MemorySegment.NULL;
+            }
+            return io.reinterpret(64);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /** Frees a context from {@link #ioAlloc} and its current buffer (which avio may have replaced). */
+    public void ioFree(MemorySegment io) {
+        if (io == null || io.equals(MemorySegment.NULL)) {
+            return;
+        }
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment buf = io.get(ADDRESS, FfmpegLayouts.AVIO_BUFFER);
+            avFree.invokeExact(buf);
+            MemorySegment p = arena.allocate(ADDRESS);
+            p.set(ADDRESS, 0, io);
+            avioContextFree.invokeExact(p);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
     // ================================================================== avcodec
 
     /** @return decoder for a codec id, or NULL */
@@ -534,6 +632,109 @@ public final class Ffmpeg {
 
     // ================================================================== swscale
 
+    /** @return {@code av_get_pix_fmt(name)}: the pixel format id, or -1 when this build does not know it */
+    public int pixFmt(String name) {
+        try (Arena arena = Arena.ofConfined()) {
+            return (int) avGetPixFmt.invokeExact(arena.allocateFrom(name));
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    // ================================================================== hardware decoding
+
+    /**
+     * {@code av_opt_ptr(obj->av_class, obj, name)}: the address of the field behind an AVOption of {@code obj}
+     * (an AVClass-enabled struct such as AVCodecContext), or NULL.
+     */
+    public MemorySegment optPtr(MemorySegment obj, String name) {
+        MemorySegment avClass = obj.reinterpret(8).get(ADDRESS, 0);
+        try (Arena arena = Arena.ofConfined()) {
+            return (MemorySegment) avOptPtr.invokeExact(avClass, obj, (MemorySegment) arena.allocateFrom(name));
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /** @return {@code av_hwdevice_find_type_by_name(name)}: the AVHWDeviceType, or 0 (NONE) when unknown */
+    public int hwdeviceType(String name) {
+        try (Arena arena = Arena.ofConfined()) {
+            return (int) avHwdeviceFindTypeByName.invokeExact((MemorySegment) arena.allocateFrom(name));
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /**
+     * {@code av_hwdevice_ctx_create(&ref, type, NULL, NULL, 0)}.
+     *
+     * @param out receives the new AVBufferRef* (one pointer)
+     * @return 0 or a negative AVERROR
+     */
+    public int hwdeviceCreate(MemorySegment out, int type) {
+        return hwdeviceCreate(out, type, null);
+    }
+
+    /** {@code av_hwdevice_ctx_create(out, type, device, NULL, 0)}; {@code device} = adapter index for d3d11va */
+    public int hwdeviceCreate(MemorySegment out, int type, String device) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment dev = device == null ? MemorySegment.NULL : arena.allocateFrom(device);
+            return (int) avHwdeviceCtxCreate.invokeExact(out, type, dev, MemorySegment.NULL, 0);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /** @return {@code av_buffer_ref(ref)}: a new reference, or NULL */
+    public MemorySegment bufferRef(MemorySegment ref) {
+        try {
+            return (MemorySegment) avBufferRef.invokeExact(ref);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /** {@code av_buffer_unref(&ref)}. */
+    public void bufferUnref(MemorySegment ref) {
+        if (ref == null || ref.equals(MemorySegment.NULL)) {
+            return;
+        }
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment p = arena.allocate(ADDRESS);
+            p.set(ADDRESS, 0, ref);
+            avBufferUnref.invokeExact(p);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /** {@code av_hwframe_transfer_data(dst, src, 0)}: copies a hardware frame into system memory. */
+    public int hwframeTransfer(MemorySegment dst, MemorySegment src) {
+        try {
+            return (int) avHwframeTransferData.invokeExact(dst, src, 0);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /**
+     * {@code avcodec_get_hw_config(codec, index)}.
+     *
+     * @return {@code {pix_fmt, methods, device_type}} of the configuration, or {@code null} past the last one
+     */
+    public int[] codecHwConfig(MemorySegment codec, int index) {
+        try {
+            MemorySegment c = (MemorySegment) avcodecGetHwConfig.invokeExact(codec, index);
+            if (c.equals(MemorySegment.NULL)) {
+                return null;
+            }
+            c = c.reinterpret(12);
+            return new int[] {c.get(JAVA_INT, 0), c.get(JAVA_INT, 4), c.get(JAVA_INT, 8)};
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
     /** {@code sws_getCachedContext} without filters. */
     public MemorySegment swsCachedContext(MemorySegment ctx, int srcW, int srcH, int srcFmt, int dstW, int dstH,
                                           int dstFmt, int flags) {
@@ -639,6 +840,16 @@ public final class Ffmpeg {
     // ================================================================== avfilter
 
     /** @return the name of a sample format, e.g. "fltp" */
+    /** @return the codec's short name ({@code subrip}, {@code h264}, …), "" if unknown */
+    public String codecName(int codecId) {
+        try {
+            MemorySegment p = (MemorySegment) avcodecGetName.invokeExact(codecId);
+            return p.equals(MemorySegment.NULL) ? "" : p.reinterpret(64).getString(0);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
     public String sampleFmtName(int fmt) {
         try {
             MemorySegment p = (MemorySegment) avGetSampleFmtName.invokeExact(fmt);

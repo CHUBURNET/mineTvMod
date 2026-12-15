@@ -2,6 +2,7 @@ package org.chubur.mineTV.media.player;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
@@ -11,24 +12,48 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.nio.ByteBuffer;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.LongSupplier;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.chubur.mineTV.media.ffmpeg.Ffmpeg;
+import org.chubur.mineTV.media.ffmpeg.HardwareDecoder;
 import org.chubur.mineTV.media.ffmpeg.FfmpegLayouts;
+import org.chubur.mineTV.media.hls.LiveHlsFeed;
+import org.chubur.mineTV.media.io.FfmpegHttpIo;
+import org.chubur.mineTV.media.resolve.Http;
+import org.chubur.mineTV.media.subtitle.SubtitleCue;
+import org.chubur.mineTV.media.subtitle.SubtitleText;
+import org.chubur.mineTV.media.subtitle.SubtitleTimeline;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Plays one media input: a demux thread, a video decode thread and an audio decode thread (MOD_PROMPT §4).
+ * Plays one item from one input (muxed) or two inputs (separate video and audio: YouTube DASH, HLS audio
+ * renditions), each with its own demux thread, plus a video decode thread and an audio decode thread
+ * (MOD_PROMPT §4).
  *
  * <pre>
- *  demux ──AVPacket*──► PacketQueue(video) ──► video decode ──sws→RGBA──────────────────► FrameQueue ──► render
- *        └─AVPacket*──► PacketQueue(audio) ──► audio decode ──atempo──swr(S16, comp.)──► AudioOutput (clock)
+ *  input(s) ──AVPacket*──► PacketQueue(video) ──► video decode ──sws→RGBA──────────────────► FrameQueue ──► render
+ *           └─AVPacket*──► PacketQueue(audio) ──► audio decode ──atempo──swr(S16, comp.)──► AudioOutput (clock)
  * </pre>
+ *
+ * <p><b>Separate inputs</b> share one timeline: the audio input uses the video input's start time as its base,
+ * every seek is applied to both, and each input is bounded by its own packet queue (the decoders are paced by
+ * the audio clock), so neither runs free.
+ *
+ * <p><b>Live HLS</b> ({@link Source#live}): the segments are downloaded by {@link LiveHlsFeed} and read through a
+ * custom AVIOContext; every packet is re-timed onto the program-date-time timeline
+ * ({@code media time = PDT − liveEpochMs}), so the clock is a PDT and players on different machines can be
+ * synchronised to {@code serverNow − latency}. A seek restarts the feed at the target's segment.
  *
  * <p><b>Clock.</b> The render thread calls {@link #pollFrame} once per rendered frame: it samples the audio
  * clock, picks the newest frame with PTS ≤ clock + ½·frame and records the A/V offset. Nothing on the render
@@ -75,7 +100,28 @@ public final class MediaPlayer implements AutoCloseable {
      * @param formatOptions avformat/protocol options (HTTP user agent, reconnect, timeouts)
      */
     public record Options(long startUs, boolean follow, double speed, int maxWidth, int maxHeight,
-                          Map<String, String> formatOptions) {
+                          Map<String, String> formatOptions, boolean hardwareDecoding, long resumeKeepBytes,
+                          long resumeKeepUs) {
+
+        /** Audio-only mode: default limits of the packets kept for an instant video resume. */
+        public static final long DEFAULT_RESUME_KEEP_BYTES = 32L << 20;
+        public static final long DEFAULT_RESUME_KEEP_US = 10_000_000L;
+
+        /** @return these options with hardware video decoding switched on or off */
+        public Options withHardwareDecoding(boolean on) {
+            return new Options(startUs, follow, speed, maxWidth, maxHeight, formatOptions, on, resumeKeepBytes,
+                    resumeKeepUs);
+        }
+
+        /**
+         * @return these options with other limits for the video packets kept in audio-only mode (from the last
+         *         keyframe; above either limit they are dropped and video resumes at the next keyframe)
+         */
+        public Options withResumeKeep(long bytes, long us) {
+            return new Options(startUs, follow, speed, maxWidth, maxHeight, formatOptions, hardwareDecoding,
+                    Math.max(0, bytes), Math.max(0, us));
+        }
+
         /** Options for an HTTP(S) or file input with the MOD_PROMPT §3 network settings. */
         public static Options defaults(long startUs, boolean follow, double speed) {
             Map<String, String> o = new LinkedHashMap<>();
@@ -86,12 +132,30 @@ public final class MediaPlayer implements AutoCloseable {
             o.put("reconnect_on_network_error", "1");
             o.put("reconnect_delay_max", "5");
             o.put("rw_timeout", "15000000");
-            return new Options(startUs, follow, speed, 1920, 1080, o);
+            return new Options(startUs, follow, speed, 1920, 1080, o, false, DEFAULT_RESUME_KEEP_BYTES,
+                    DEFAULT_RESUME_KEEP_US);
         }
 
         /** Fixed start position at normal speed. */
         public static Options defaults(long startUs) {
             return defaults(startUs, false, 1.0);
+        }
+    }
+
+    /**
+     * What to open.
+     *
+     * @param url         primary input (video, or everything when muxed); for live: an HLS media playlist
+     * @param audioUrl    separate audio input, or null
+     * @param live        whether the inputs are live HLS media playlists, played on the PDT timeline
+     * @param liveEpochMs PDT (epoch ms) that media time 0 stands for (live only)
+     * @param serverNowMs server clock, used to synthesise a PDT when the playlist has none (live only)
+     * @param headers     HTTP request headers for the inputs
+     */
+    public record Source(String url, String audioUrl, boolean live, long liveEpochMs, LongSupplier serverNowMs,
+                         Map<String, String> headers) {
+        public static Source of(String url) {
+            return new Source(url, null, false, 0, null, Map.of());
         }
     }
 
@@ -131,6 +195,7 @@ public final class MediaPlayer implements AutoCloseable {
 
     private static final long QUEUE_TARGET_US = 3_000_000;
     private static final long QUEUE_MAX_BYTES = 48L << 20;
+    /** Audio-only mode: the most bytes of one group of pictures kept for an instant resume. */
     private static final int FRAME_SLOTS = 8;
     private static final int SWS_BILINEAR = 2;
     private static final int AVDISCARD_NONREF = 8;
@@ -148,15 +213,28 @@ public final class MediaPlayer implements AutoCloseable {
 
     private final Ffmpeg ff;
     private final String url;
+    private final Source source;
     private final Options options;
     private final AudioOutput.Factory audioFactory;
     private final AtomicBoolean closing = new AtomicBoolean();
+    /** HTTP status of the last failed request of an input (403/410: the resolved URL expired), 0 if none. */
+    private volatile int httpStatus;
+    /**
+     * Native abort flag read by FFmpeg's interrupt callback (non-zero = abort blocking I/O). Kept by this player
+     * for its whole life, so FFmpeg can never read freed memory through it.
+     */
+    private final MemorySegment abortFlag = Arena.ofAuto().allocate(JAVA_INT);
     private final FrameQueue frames = new FrameQueue(FRAME_SLOTS);
     private final PacketQueue<MemorySegment> videoPackets;
     private final PacketQueue<MemorySegment> audioPackets;
-    private final Thread demuxThread;
+    private final List<Input> inputs = new ArrayList<>();
     private final AtomicInteger generation = new AtomicInteger();
-    private final AtomicReference<SeekRequest> pendingSeek = new AtomicReference<>();
+    /** Start time of the primary input (µs), shared by a separate audio input; set once. */
+    private final CompletableFuture<Long> baseUs = new CompletableFuture<>();
+    /** Text subtitle streams of the primary input (MOD_PROMPT §6), known once it is open. */
+    private volatile List<EmbeddedSubtitle> embeddedSubtitles = List.of();
+    /** Cues per embedded subtitle stream index, filled by the demux thread whether or not one is shown. */
+    private final Map<Integer, SubtitleTimeline> embeddedCues = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile Thread videoThread;
     private volatile Thread audioThread;
     private volatile SeekRequest request;
@@ -170,13 +248,40 @@ public final class MediaPlayer implements AutoCloseable {
     private volatile long durationUs = -1;
     private volatile String videoCodec = "";
     private volatile String audioCodec = "";
-    private volatile int demuxEndedGen = -1;
     private volatile int videoEndedGen = -1;
     private volatile int audioEndedGen = -1;
     private volatile boolean skipNonRef;
     private volatile AudioOutput audioOut;
     private volatile float gain = 1f;
+    private volatile boolean spatial;
+    private volatile double[] spatialPos = {0, 0, 0};
     private volatile boolean paused;
+    /**
+     * Start gate: the audio output stays paused until the video has a frame of the current generation (at most
+     * {@link #START_GATE_NANOS}), so playback does not begin with a frozen first frame while the video decoder
+     * works from the keyframe to the target (seen with 1080p60 network streams: 0.4 s). The following-seek lead
+     * learns this time like any other part of the start latency.
+     */
+    private volatile int videoReadyGen = -1;
+    private volatile boolean videoEnabled = true;
+    private volatile boolean videoResync;
+    /** packets replayed at the last video resume; -1 = none kept (waited for a keyframe), 0 = no resume yet */
+    private volatile int lastResumeReplayed;
+    /**
+     * Software video decoding threads. FFmpeg's automatic count (cores + 1, 13 here) let native memory grow by
+     * ~1.65 MB per screen created and deleted, with no plateau (the frame threads' per-thread buffers fragment the
+     * C heap); 4 threads reach a plateau and still decode 1080p60 at full rate (M8 measurements).
+     * {@code -Dminetv.video.threads} overrides it for measurements.
+     */
+    private static final int SOFTWARE_VIDEO_THREADS = Integer.getInteger("minetv.video.threads",
+            Math.min(4, Runtime.getRuntime().availableProcessors()));
+    private volatile int[] hardwarePool;
+    private volatile String videoDecoder = "";
+    private volatile boolean videoHardwareAttached;
+    private volatile long hardwareFrames;
+    private volatile long gateStartNanos = System.nanoTime();
+    private boolean outPaused;
+    static final long START_GATE_NANOS = 3_000_000_000L;
     private volatile double speed;
     private volatile double compensation = 1.0;
     private volatile long decodedVideoFrames;
@@ -204,8 +309,21 @@ public final class MediaPlayer implements AutoCloseable {
      * @param audioFactory opens the audio output once the audio format is known
      */
     public MediaPlayer(Ffmpeg ff, String url, Options options, AudioOutput.Factory audioFactory) {
+        this(ff, Source.of(url), options, audioFactory);
+    }
+
+    /**
+     * Creates and starts a player for one or two inputs.
+     *
+     * @param ff           loaded FFmpeg
+     * @param source       inputs
+     * @param options      options
+     * @param audioFactory opens the audio output once the audio format is known
+     */
+    public MediaPlayer(Ffmpeg ff, Source source, Options options, AudioOutput.Factory audioFactory) {
         this.ff = ff;
-        this.url = url;
+        this.url = source.url();
+        this.source = source;
         this.options = options;
         this.audioFactory = audioFactory;
         this.speed = clampSpeed(options.speed());
@@ -215,8 +333,19 @@ public final class MediaPlayer implements AutoCloseable {
         this.smoothed.setSpeed(speed);
         this.videoPackets = new PacketQueue<>(ff::packetFree);
         this.audioPackets = new PacketQueue<>(ff::packetFree);
-        this.demuxThread = Thread.ofPlatform().daemon().name("MineTV demux").unstarted(this::demuxMain);
-        this.demuxThread.start();
+        if (source.audioUrl() == null) {
+            inputs.add(new Input(source.url(), true, true, true));
+        } else {
+            hasAudio = true; // known up front: the clock must not start on the system clock and jump later
+            inputs.add(new Input(source.url(), true, false, true));
+            inputs.add(new Input(source.audioUrl(), false, true, false));
+        }
+        if (source.live()) {
+            baseUs.complete(0L); // live packets are re-timed onto PDT − epoch
+        }
+        for (Input in : inputs) {
+            in.start();
+        }
     }
 
     private static double clampSpeed(double s) {
@@ -234,10 +363,17 @@ public final class MediaPlayer implements AutoCloseable {
     public long clockUs(long nowNanos) {
         long c = sampleClock(nowNanos);
         if (c != SmoothedClock.NONE && seekStartNanos != 0) {
+            SeekRequest r = request;
+            boolean following = r.follow() && hasAudio && !paused;
+            if (following && !advancing) {
+                // The first position of a following start can be the frozen head of a queue that has not
+                // started playing yet (prebuffer, start gate): measure once it moves, so the output start
+                // latency is part of the learned lead.
+                return c;
+            }
             lastSeekLatencyUs = (nowNanos - seekStartNanos) / 1000;
             seekStartNanos = 0;
-            SeekRequest r = request;
-            if (r.follow() && hasAudio && !paused) {
+            if (following) {
                 long residual = c - r.effectiveTarget(nowNanos);
                 if (Math.abs(residual) < 4 * MAX_FOLLOW_LEAD_US) { // ignore outliers (stall, device change)
                     followLeadUs = Math.clamp(followLeadUs - residual / 2, 0, MAX_FOLLOW_LEAD_US);
@@ -323,6 +459,9 @@ public final class MediaPlayer implements AutoCloseable {
         }
         checkDecoderSpeed(nowNanos);
         updateEnded();
+        if (outPaused && !paused) {
+            refreshOutputPause(); // start-gate timeout
+        }
         return f;
     }
 
@@ -343,7 +482,7 @@ public final class MediaPlayer implements AutoCloseable {
         if (delta >= 5 * speed && frames.readyCount() == 0 && !skipNonRef && state == State.PLAYING
                 && seekStartNanos == 0) {
             skipNonRef = true;
-            LOG.info("Decoder too slow for {} ({} late frames/s): skipping non-reference frames", url, delta);
+            LOG.info("Decoder too slow for {} ({} late frames/s): skipping non-reference frames", Http.shorten(url), delta);
         }
     }
 
@@ -352,7 +491,12 @@ public final class MediaPlayer implements AutoCloseable {
             return;
         }
         int g = generation.get();
-        if (demuxEndedGen != g || hasVideo && (videoEndedGen != g || frames.readyCount() > 0)) {
+        for (Input in : inputs) {
+            if (in.endedGen != g) {
+                return;
+            }
+        }
+        if (hasVideo && (videoEndedGen != g || frames.readyCount() > 0)) {
             return;
         }
         AudioOutput out = audioOut;
@@ -379,11 +523,13 @@ public final class MediaPlayer implements AutoCloseable {
         long target = Math.max(0, durationUs > 0 ? Math.min(targetUs, durationUs) : targetUs);
         SeekRequest r = new SeekRequest(g, target, follow && !paused, now, speed, followLeadUs);
         request = r;
+        gateStartNanos = now;
         frames.flush(g);
         AudioOutput out = audioOut;
         if (out != null) {
             out.flush(g);
         }
+        refreshOutputPause();
         smoothed.reset();
         shownAny = false;
         advancing = false;
@@ -393,8 +539,11 @@ public final class MediaPlayer implements AutoCloseable {
         if (s == State.ENDED) {
             state = State.PLAYING;
         }
-        pendingSeek.set(r);
-        LOG.debug("Seek {} to {} ms (generation {}, follow {})", url, target / 1000, g, r.follow());
+        for (Input in : inputs) {
+            in.pending.set(r);
+            in.wake();
+        }
+        LOG.debug("Seek {} to {} ms (generation {}, follow {})", Http.shorten(url), target / 1000, g, r.follow());
     }
 
     /**
@@ -458,14 +607,114 @@ public final class MediaPlayer implements AutoCloseable {
         }
         reanchorSystemClock(System.nanoTime());
         this.paused = paused;
+        refreshOutputPause();
+    }
+
+    /** @return whether the audio output must be paused now: by the user, or held by the start gate */
+    private boolean outputShouldPause() {
+        if (paused) {
+            return true;
+        }
+        return hasVideo && hasAudio && videoEnabled && videoReadyGen < generation.get()
+                && System.nanoTime() - gateStartNanos < START_GATE_NANOS;
+    }
+
+    /** Applies {@link #outputShouldPause} to the output; any thread. */
+    /**
+     * Audio-only mode (MOD_PROMPT §6, a screen out of view): while video is disabled nothing is decoded or
+     * converted and the audio clock runs on. The video thread still takes the video packets as the clock reaches
+     * them (so the demuxer keeps its usual lead and the network pace) and keeps those since the last keyframe.
+     * When video is enabled again that group of pictures is decoded at full speed, the frames before the clock
+     * are discarded, and the picture is back without waiting for the next keyframe.
+     */
+    public void setVideoEnabled(boolean on) {
+        if (on == videoEnabled) {
+            return;
+        }
+        if (on) {
+            videoResync = true;
+        }
+        videoEnabled = on;
+        refreshOutputPause();
+    }
+
+    /** @return whether video is decoded (false in audio-only mode) */
+    public boolean videoEnabled() {
+        return videoEnabled;
+    }
+
+    /** @return whether video was re-enabled and its first picture is not ready yet */
+    public boolean resumingVideo() {
+        return videoEnabled && videoResync;
+    }
+
+    /** @return the video decoder in use: {@code d3d11va}, or {@code software} with the reason */
+    public String videoDecoder() {
+        return videoDecoder;
+    }
+
+    /** @return frames decoded on the GPU and copied back so far */
+    /** @return the GPU surface pool of the hardware decoder: {surfaces, width, height, threads}, or null */
+    public int[] hardwarePool() {
+        return hardwarePool;
+    }
+
+    public long hardwareFrames() {
+        return hardwareFrames;
+    }
+
+    /** @return the position heard now, for pacing the audio-only mode; any thread */
+    private long pacingClockUs() {
         AudioOutput out = audioOut;
         if (out != null) {
-            out.setPaused(paused);
+            long us = out.position().mediaUs();
+            if (us != SmoothedClock.NONE) {
+                return us;
+            }
+        }
+        return lastClockUs;
+    }
+
+    /**
+     * Whether the video packets kept in audio-only mode went over a limit: more bytes than {@code maxBytes}, or a pts
+     * span from the keyframe longer than {@code maxUs} (unknown timestamps count as no span).
+     */
+    public static boolean keepLimitExceeded(long bytes, long startUs, long ptsUs, long maxBytes, long maxUs) {
+        if (bytes > maxBytes) {
+            return true;
+        }
+        return startUs != Long.MIN_VALUE && ptsUs != Long.MIN_VALUE && ptsUs - startUs > maxUs;
+    }
+
+    private static boolean keyPacket(MemorySegment pkt) {
+        return (Ffmpeg.i32(pkt, FfmpegLayouts.PKT_FLAGS) & FfmpegLayouts.PKT_FLAG_KEY) != 0;
+    }
+
+    private void refreshOutputPause() {
+        synchronized (gateLock) {
+            AudioOutput out = audioOut;
+            boolean want = outputShouldPause();
+            if (out != null && want != outPaused) {
+                out.setPaused(want);
+                outPaused = want;
+            }
         }
     }
 
+    private final Object gateLock = new Object();
+
     public boolean paused() {
         return paused;
+    }
+
+    /** Places the audio output: NORMAL (listener-relative stereo) or SPATIAL at a world position. */
+    public void setSpatial(boolean spatial, double x, double y, double z) {
+        this.spatial = spatial;
+        this.spatialPos = new double[] {x, y, z};
+        AudioOutput out = audioOut;
+        if (out != null) {
+            out.setSpatial(spatial, x, y, z);
+        }
     }
 
     /** Sets the output gain (0..2). */
@@ -496,6 +745,11 @@ public final class MediaPlayer implements AutoCloseable {
     }
 
     /** @return the failure reason when {@link #state} is FAILED */
+    /** @return the HTTP status behind the last network failure (e.g. 403 for an expired URL), 0 if none */
+    public int httpStatus() {
+        return httpStatus;
+    }
+
     public String error() {
         return error;
     }
@@ -518,6 +772,35 @@ public final class MediaPlayer implements AutoCloseable {
     }
 
     /** @return duration in µs, -1 if unknown */
+    /**
+     * A text subtitle stream inside the container.
+     *
+     * @param index    stream index
+     * @param codec    FFmpeg codec name
+     * @param language lowercase language tag from the stream metadata ("" if none)
+     * @param title    stream title ("" if none)
+     */
+    public record EmbeddedSubtitle(int index, String codec, String language, String title) {
+    }
+
+    /** @return the text subtitle streams of the input (empty until it is open, and for live inputs) */
+    public List<EmbeddedSubtitle> embeddedSubtitles() {
+        return embeddedSubtitles;
+    }
+
+    /** @return the cues demuxed so far for an embedded subtitle stream (media time), never null */
+    public SubtitleTimeline embeddedCues(int streamIndex) {
+        return embeddedCues.computeIfAbsent(streamIndex, k -> new SubtitleTimeline());
+    }
+
+    /**
+     * @return the media-time origin in stream timestamps (µs): media time = stream time − this; null until the
+     *         input is open
+     */
+    public Long streamStartUs() {
+        return baseUs.isDone() && !baseUs.isCompletedExceptionally() ? baseUs.getNow(0L) : null;
+    }
+
     public long durationUs() {
         return durationUs;
     }
@@ -565,6 +848,14 @@ public final class MediaPlayer implements AutoCloseable {
         return audioCodec;
     }
 
+    /**
+     * @return how the video came back after the last audio-only stretch: the number of kept packets replayed, -1 if
+     *         none were kept (over the keep limit: the next keyframe was waited for), 0 before any resume
+     */
+    public int lastResumeReplayed() {
+        return lastResumeReplayed;
+    }
+
     /** @return video frames decoded since the start (for the decode fps in the debug overlay) */
     public long decodedVideoFrames() {
         return decodedVideoFrames;
@@ -587,164 +878,682 @@ public final class MediaPlayer implements AutoCloseable {
         if (!closing.compareAndSet(false, true)) {
             return;
         }
+        abortFlag.set(JAVA_INT, 0, 1);
         state = State.CLOSED;
         videoPackets.close();
         audioPackets.close();
         frames.close();
-        demuxThread.interrupt();
+        for (Input in : inputs) {
+            in.stop();
+        }
     }
 
     // ================================================================== demux thread
 
-    private static final MethodHandle INTERRUPT_CHECK;
+    /**
+     * The one interrupt-callback stub of all players, in the global arena: a stub allocated per input and freed
+     * with it could still be entered by FFmpeg (it copies the callback into nested contexts and calls it from
+     * its own threads), which crashes the JVM. The per-player state is the {@code opaque} flag.
+     */
+    private static final MemorySegment INTERRUPT_STUB;
 
     static {
         try {
-            INTERRUPT_CHECK = MethodHandles.lookup().findStatic(MediaPlayer.class, "interruptCheck",
-                    MethodType.methodType(int.class, AtomicBoolean.class, MemorySegment.class));
+            MethodHandle check = MethodHandles.lookup().findStatic(MediaPlayer.class, "interruptCheck",
+                    MethodType.methodType(int.class, MemorySegment.class));
+            INTERRUPT_STUB = Linker.nativeLinker().upcallStub(check, FunctionDescriptor.of(JAVA_INT, ADDRESS),
+                    Arena.global());
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
         }
     }
 
     @SuppressWarnings("unused") // called from native code through the upcall stub
-    private static int interruptCheck(AtomicBoolean flag, MemorySegment opaque) {
-        return flag.get() ? 1 : 0;
+    private static int interruptCheck(MemorySegment opaque) {
+        return opaque.equals(MemorySegment.NULL) ? 0 : opaque.reinterpret(4).get(JAVA_INT, 0);
+    }
+
+    /**
+     * Keeps the first HTTP client error of any input: with separate video and audio inputs, the input that did
+     * not fail must not overwrite the 403 of the one that did, or the owner never re-resolves.
+     */
+    private void recordHttpStatus(int status) {
+        if (status / 100 == 4 && httpStatus / 100 != 4) {
+            httpStatus = status;
+        }
     }
 
     private void fail(String message) {
         if (!closing.get()) {
             error = message;
             state = State.FAILED;
-            LOG.warn("Playback of {} failed: {}", url, message);
+            LOG.warn("Playback of {} failed: {}", Http.shorten(url), message);
         }
     }
 
-    private void demuxMain() {
-        MemorySegment ctx = MemorySegment.NULL;
-        try (Arena arena = Arena.ofShared()) {
-            MemorySegment stub = Linker.nativeLinker().upcallStub(
-                    MethodHandles.insertArguments(INTERRUPT_CHECK, 0, closing),
-                    FunctionDescriptor.of(JAVA_INT, ADDRESS), arena);
-            ctx = ff.formatAllocContext();
-            ctx.set(ADDRESS, FfmpegLayouts.FMT_INTERRUPT_CALLBACK, stub);
-            ctx.set(ADDRESS, FfmpegLayouts.FMT_INTERRUPT_CALLBACK + 8, MemorySegment.NULL);
-            MemorySegment ctxCell = arena.allocate(ADDRESS);
-            ctxCell.set(ADDRESS, 0, ctx);
-            MemorySegment dict = arena.allocate(ADDRESS);
-            dict.set(ADDRESS, 0, MemorySegment.NULL);
-            for (Map.Entry<String, String> e : options.formatOptions().entrySet()) {
-                ff.dictSet(dict, e.getKey(), e.getValue(), arena);
-            }
-            int r = ff.openInput(ctxCell, url, dict, arena);
-            ff.dictFree(dict);
-            if (r < 0) {
-                ctx = MemorySegment.NULL; // freed by avformat_open_input
-                fail("cannot open: " + ff.error(r));
-                return;
-            }
-            ctx = ctxCell.get(ADDRESS, 0).reinterpret(1024);
-            r = ff.findStreamInfo(ctx);
-            if (r < 0) {
-                fail("cannot read stream info: " + ff.error(r));
-                return;
-            }
-            runDemux(ctx);
-        } catch (InterruptedException e) {
-            // closing
-        } catch (Throwable t) {
-            if (!closing.get()) {
-                LOG.error("Demux thread of {} crashed", url, t);
-                fail(String.valueOf(t.getMessage()));
-            }
-        } finally {
-            shutdown(ctx);
-        }
-    }
+    /** One demuxed input: a file/URL opened by FFmpeg, or a live HLS feed through custom I/O. */
+    private final class Input {
+        final String inputUrl;
+        final boolean wantVideo;
+        final boolean wantAudio;
+        final boolean primary;
+        final AtomicReference<SeekRequest> pending = new AtomicReference<>();
+        final Thread thread;
+        volatile int endedGen = -1;
+        volatile LiveHlsFeed feed;
+        volatile FfmpegHttpIo.Session session;
+        // live re-timing: offset (µs) per discontinuity domain of the feed
+        private final Map<Long, Long> domainOffsetUs = new HashMap<>();
+        private long lastSequence = Long.MIN_VALUE;
+        private StreamInfo video;
+        private StreamInfo audio;
 
-    private void runDemux(MemorySegment ctx) throws InterruptedException {
-        long startTime = Ffmpeg.i64(ctx, FfmpegLayouts.FMT_START_TIME);
-        long baseUs = startTime == FfmpegLayouts.NOPTS ? 0 : startTime;
-        long dur = Ffmpeg.i64(ctx, FfmpegLayouts.FMT_DURATION);
-        durationUs = dur == FfmpegLayouts.NOPTS || dur <= 0 ? -1 : dur;
-
-        int videoIndex = ff.findBestStream(ctx, FfmpegLayouts.MEDIA_VIDEO, -1);
-        int audioIndex = ff.findBestStream(ctx, FfmpegLayouts.MEDIA_AUDIO, videoIndex >= 0 ? videoIndex : -1);
-        int nbStreams = Ffmpeg.i32(ctx, FfmpegLayouts.FMT_NB_STREAMS);
-        MemorySegment streams = Ffmpeg.ptr(ctx, FfmpegLayouts.FMT_STREAMS, (long) nbStreams * 8);
-        StreamInfo video = videoIndex >= 0 ? StreamInfo.of(streams, videoIndex, baseUs) : null;
-        StreamInfo audio = audioIndex >= 0 ? StreamInfo.of(streams, audioIndex, baseUs) : null;
-        if (video == null && audio == null) {
-            fail("no audio or video stream");
-            return;
-        }
-        hasVideo = video != null;
-        hasAudio = audio != null;
-        LOG.info("Opened {}: video={} audio={} duration={}s", url, videoIndex, audioIndex,
-                durationUs < 0 ? "?" : String.format(Locale.ROOT, "%.1f", durationUs / 1e6));
-
-        int applied = 0;
-        SeekRequest initial = request;
-        if (initial.targetUs() > 0 && pendingSeek.get() == null) {
-            seekInput(ctx, initial.targetUs() + baseUs);
-        }
-        if (video != null) {
-            final StreamInfo v = video;
-            videoThread = Thread.ofPlatform().daemon().name("MineTV video").start(() -> videoMain(v));
-        }
-        if (audio != null) {
-            final StreamInfo a = audio;
-            audioThread = Thread.ofPlatform().daemon().name("MineTV audio").start(() -> audioMain(a));
+        Input(String inputUrl, boolean wantVideo, boolean wantAudio, boolean primary) {
+            this.inputUrl = inputUrl;
+            this.wantVideo = wantVideo;
+            this.wantAudio = wantAudio;
+            this.primary = primary;
+            this.thread = Thread.ofPlatform().daemon().name("MineTV demux" + (primary ? "" : " (audio)"))
+                    .unstarted(this::main);
         }
 
-        PacketQueue.Gate gate = new PacketQueue.Gate(QUEUE_TARGET_US, QUEUE_MAX_BYTES);
-        int again = ff.errorAgain;
-        boolean eof = false;
-        while (!closing.get()) {
-            SeekRequest seek = pendingSeek.getAndSet(null);
-            if (seek != null) {
-                seekInput(ctx, seek.targetUs() + baseUs);
-                // New packets carry the new generation as their serial: that is how the decoders learn of it.
-                videoPackets.flush(seek.generation());
-                audioPackets.flush(seek.generation());
-                applied = seek.generation();
-                eof = false;
+        void start() {
+            thread.start();
+        }
+
+        void wake() {
+            // a live input blocked in the feed's read callback must see the seek: restart the feed
+            LiveHlsFeed f = feed;
+            if (f != null) {
+                f.close();
             }
-            if (eof || gate.full(video != null ? videoPackets : null, audio != null ? audioPackets : null)) {
-                Thread.sleep(eof ? 10 : 5);
-                continue;
+        }
+
+        void stop() {
+            LiveHlsFeed f = feed;
+            if (f != null) {
+                f.close();
             }
-            MemorySegment pkt = ff.packetAlloc();
-            int r = ff.readFrame(ctx, pkt);
-            if (r == again) {
-                ff.packetFree(pkt);
-                Thread.sleep(5);
-                continue;
+            FfmpegHttpIo.Session h = session;
+            if (h != null) {
+                h.abort();
             }
-            if (r < 0) {
-                ff.packetFree(pkt);
-                if (r != FfmpegLayouts.ERROR_EOF && r != FfmpegLayouts.ERROR_EXIT && !closing.get()) {
-                    LOG.warn("Read error on {}: {} — treating as end of stream", url, ff.error(r));
+            thread.interrupt();
+        }
+
+        private void main() {
+            boolean ownsDecoders = false;
+            Opened opened = null;
+            try {
+                long openStart = System.nanoTime();
+                opened = openRetrying(request.targetUs());
+                if (opened == null) {
+                    return;
                 }
-                // Stay alive after the end: a seek restarts reading.
-                videoPackets.putEndOfStream();
-                audioPackets.putEndOfStream();
-                demuxEndedGen = applied;
-                eof = true;
-                continue;
+                if (!discover(opened.ctx)) {
+                    return;
+                }
+                opened.videoIndex = video != null ? video.index : -1;
+                opened.audioIndex = audio != null ? audio.index : -1;
+                if (primary && !source.live()) {
+                    long startTime = Ffmpeg.i64(opened.ctx, FfmpegLayouts.FMT_START_TIME);
+                    baseUs.complete(startTime == FfmpegLayouts.NOPTS ? 0 : startTime);
+                }
+                long base;
+                try {
+                    base = baseUs.get(30, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+                    fail("the video input did not open");
+                    return;
+                }
+                video = video == null ? null : video.withBase(base);
+                audio = audio == null ? null : audio.withBase(base);
+                if (primary) {
+                    long dur = Ffmpeg.i64(opened.ctx, FfmpegLayouts.FMT_DURATION);
+                    durationUs = source.live() || dur == FfmpegLayouts.NOPTS || dur <= 0 ? -1 : dur;
+                    if (!source.live()) {
+                        subtitles = discoverSubtitles(opened.ctx, base);
+                    }
+                }
+                LOG.info("Opened {} in {} ms: video={} audio={} duration={}s{}", Http.shorten(inputUrl),
+                        (System.nanoTime() - openStart) / 1_000_000,
+                        video == null ? -1 : video.index, audio == null ? -1 : audio.index,
+                        durationUs < 0 ? "?" : String.format(Locale.ROOT, "%.1f", durationUs / 1e6),
+                        source.live() ? " (live, PDT timeline)" : "");
+                gateStartNanos = System.nanoTime(); // the start gate counts from data flowing, not from opening
+                SeekRequest initial = request;
+                if (!source.live() && initial.targetUs() > 0 && pending.get() == null) {
+                    seekInput(opened.ctx, initial.targetUs() + base);
+                }
+                if (!startDecoders()) {
+                    return;
+                }
+                ownsDecoders = true;
+                opened = loop(opened, base);
+            } catch (InterruptedException e) {
+                // closing
+            } catch (Throwable t) {
+                if (!closing.get()) {
+                    LOG.error("Demux thread of {} crashed", Http.shorten(inputUrl), t);
+                    fail(String.valueOf(t.getMessage()));
+                }
+            } finally {
+                baseUs.complete(0L); // never leave the other input waiting
+                shutdown(ownsDecoders); // decoders first: packets in flight may still refer to the context
+                closeOpened(opened);
             }
-            int index = Ffmpeg.i32(pkt, FfmpegLayouts.PKT_STREAM_INDEX);
-            StreamInfo si = video != null && index == video.index ? video : audio != null && index == audio.index
-                    ? audio : null;
-            if (si == null) {
-                ff.packetFree(pkt);
-                continue;
+        }
+
+        /**
+         * Opens the input at {@code targetUs}; when a seek arrives while opening (a live feed is closed by it),
+         * opens again at the newer target and applies that generation to the queues.
+         */
+        private Opened openRetrying(long targetUs) throws InterruptedException {
+            long target = targetUs;
+            while (!closing.get()) {
+                Opened o = open(target);
+                if (o != null) {
+                    return o;
+                }
+                SeekRequest newer = pending.getAndSet(null);
+                if (newer == null || state == State.FAILED) {
+                    return null;
+                }
+                applyGeneration(newer);
+                target = newer.targetUs();
             }
+            return null;
+        }
+
+        private void applyGeneration(SeekRequest seek) {
+            if (wantVideo) {
+                videoPackets.flush(seek.generation());
+            }
+            if (wantAudio) {
+                audioPackets.flush(seek.generation());
+            }
+            applied = seek.generation();
+        }
+
+        private int applied;
+
+        /** The demux loop; returns the context that is open at the end (live seeks reopen it). */
+        private Opened loop(Opened opened, long base) throws InterruptedException {
+            PacketQueue.Gate gate = new PacketQueue.Gate(QUEUE_TARGET_US, QUEUE_MAX_BYTES);
+            PacketQueue<MemorySegment> vq = video != null ? videoPackets : null;
+            PacketQueue<MemorySegment> aq = audio != null ? audioPackets : null;
+            int again = ff.errorAgain;
+            boolean eof = false;
+            while (!closing.get()) {
+                SeekRequest seek = pending.getAndSet(null);
+                if (seek != null) {
+                    applyGeneration(seek);
+                    if (source.live()) {
+                        closeOpened(opened);
+                        opened = openRetrying(seek.targetUs());
+                        if (opened == null || !rediscover(opened)) {
+                            return opened;
+                        }
+                        gateStartNanos = System.nanoTime();
+                    } else {
+                        seekInput(opened.ctx, seek.targetUs() + base);
+                    }
+                    eof = false;
+                }
+                if (eof || gate.full(vq, aq)) {
+                    Thread.sleep(eof ? 10 : 5);
+                    continue;
+                }
+                MemorySegment pkt = ff.packetAlloc();
+                int r = ff.readFrame(opened.ctx, pkt);
+                if (r == again) {
+                    ff.packetFree(pkt);
+                    Thread.sleep(5);
+                    continue;
+                }
+                if (r < 0) {
+                    ff.packetFree(pkt);
+                    if (pending.get() != null) {
+                        continue; // a live feed closed for a seek: not an end of stream
+                    }
+                    FfmpegHttpIo.Session h = opened.http;
+                    if (h != null && h.lastStatus() / 100 == 4 && !closing.get()) {
+                        // the resolved URL expired or was revoked: report it, the owner re-resolves
+                        recordHttpStatus(h.lastStatus());
+                        fail("HTTP " + h.lastStatus() + " while reading");
+                        return opened;
+                    }
+                    LiveHlsFeed f = feed;
+                    if (f != null && f.failure() != null) {
+                        LOG.warn("Live input {} ended: {}", Http.shorten(inputUrl), f.failure());
+                    } else if (r != FfmpegLayouts.ERROR_EOF && r != FfmpegLayouts.ERROR_EXIT && !closing.get()) {
+                        LOG.warn("Read error on {}: {} — treating as end of stream", Http.shorten(inputUrl),
+                                ff.error(r));
+                    }
+                    // Stay alive after the end: a seek restarts reading.
+                    if (vq != null) {
+                        vq.putEndOfStream();
+                    }
+                    if (aq != null) {
+                        aq.putEndOfStream();
+                    }
+                    endedGen = applied;
+                    eof = true;
+                    continue;
+                }
+                int index = Ffmpeg.i32(pkt, FfmpegLayouts.PKT_STREAM_INDEX);
+                StreamInfo si = video != null && index == opened.videoIndex ? video
+                        : audio != null && index == opened.audioIndex ? audio : null;
+                if (si == null) {
+                    StreamInfo sub = subtitles.get(index);
+                    if (sub != null) {
+                        routeSubtitle(pkt, sub);
+                    }
+                    ff.packetFree(pkt);
+                    continue;
+                }
+                long ptsUs;
+                if (source.live()) {
+                    ptsUs = retime(pkt, si, opened);
+                    if (ptsUs == DROP) {
+                        ff.packetFree(pkt); // before the first mapped segment
+                        continue;
+                    }
+                } else {
+                    long pts = Ffmpeg.i64(pkt, FfmpegLayouts.PKT_PTS);
+                    ptsUs = pts == FfmpegLayouts.NOPTS ? Long.MIN_VALUE : si.toUs(pts);
+                }
+                long durUs = si.durationToUs(Ffmpeg.i64(pkt, FfmpegLayouts.PKT_DURATION));
+                int size = Ffmpeg.i32(pkt, FfmpegLayouts.PKT_SIZE);
+                (si == video ? videoPackets : audioPackets).put(pkt, ptsUs, durUs, size);
+            }
+            return opened;
+        }
+
+        private static final long DROP = Long.MIN_VALUE + 1;
+        private long lastDomain = Long.MIN_VALUE;
+
+        /**
+         * Live: moves the packet onto the PDT timeline ({@code PDT − epoch}, in the decoder's time base).
+         * Within one discontinuity domain the offset is constant, set by the first packet of the domain from its
+         * segment's PDT; it is re-anchored when a new segment's PDT disagrees with the running timestamps by more
+         * than 1 s (a splice without a discontinuity tag).
+         *
+         * @return the new PTS in µs, or {@link #DROP}
+         */
+        private long retime(MemorySegment pkt, StreamInfo si, Opened opened) {
+            LiveHlsFeed f = feed;
+            long pos = Ffmpeg.i64(pkt, FfmpegLayouts.PKT_POS);
+            LiveHlsFeed.Mark m = f == null || pos < 0 ? null : f.markAt(pos);
             long pts = Ffmpeg.i64(pkt, FfmpegLayouts.PKT_PTS);
-            long ptsUs = pts == FfmpegLayouts.NOPTS ? Long.MIN_VALUE : si.toUs(pts);
-            long durUs = si.durationToUs(Ffmpeg.i64(pkt, FfmpegLayouts.PKT_DURATION));
+            long dts = Ffmpeg.i64(pkt, FfmpegLayouts.PKT_DTS);
+            long dur = Ffmpeg.i64(pkt, FfmpegLayouts.PKT_DURATION);
+            StreamInfo in = opened.infoFor(si);
+            long ref = pts != FfmpegLayouts.NOPTS ? pts : dts;
+            if (ref == FfmpegLayouts.NOPTS) {
+                return DROP;
+            }
+            long rawUs = TimeBase.toMicros(ref, in.tbNum, in.tbDen);
+            Long offset;
+            if (m == null) {
+                offset = domainOffsetUs.get(lastDomain);
+                if (offset == null) {
+                    return DROP;
+                }
+            } else {
+                long segStartUs = (m.pdtMs() - source.liveEpochMs()) * 1000;
+                offset = domainOffsetUs.get(m.domain());
+                if (offset == null
+                        || m.sequence() != lastSequence && Math.abs(rawUs + offset - segStartUs) > 1_000_000) {
+                    offset = segStartUs - rawUs;
+                    domainOffsetUs.put(m.domain(), offset);
+                }
+                lastSequence = m.sequence();
+                lastDomain = m.domain();
+            }
+            long newPtsUs = rawUs + offset;
+            if (pts != FfmpegLayouts.NOPTS) {
+                pkt.set(JAVA_LONG, FfmpegLayouts.PKT_PTS, TimeBase.fromMicros(newPtsUs, si.tbNum, si.tbDen));
+            }
+            if (dts != FfmpegLayouts.NOPTS) {
+                long newDtsUs = TimeBase.toMicros(dts, in.tbNum, in.tbDen) + offset;
+                pkt.set(JAVA_LONG, FfmpegLayouts.PKT_DTS, TimeBase.fromMicros(newDtsUs, si.tbNum, si.tbDen));
+            }
+            if (dur > 0 && (in.tbNum != si.tbNum || in.tbDen != si.tbDen)) {
+                pkt.set(JAVA_LONG, FfmpegLayouts.PKT_DURATION,
+                        TimeBase.fromMicros(TimeBase.toMicros(dur, in.tbNum, in.tbDen), si.tbNum, si.tbDen));
+            }
+            return newPtsUs;
+        }
+
+        /** Opens the input (live: a new feed starting at {@code targetUs}); null after a failure. */
+        private Opened open(long targetUs) throws InterruptedException {
+            // Confined, never shared: closing a shared arena makes the JVM walk every thread's stack, and that
+            // walk crashes when another input's thread is inside an FFmpeg upcall (I/O and interrupt callbacks).
+            // Only this thread uses the memory: the open dictionary, and for live input the read stub.
+            Arena arena = Arena.ofConfined();
+            MemorySegment ctx = MemorySegment.NULL;
+            MemorySegment io = MemorySegment.NULL;
+            FfmpegHttpIo.Session http = null;
+            try {
+                ctx = ff.formatAllocContext();
+                ctx.set(ADDRESS, FfmpegLayouts.FMT_INTERRUPT_CALLBACK, INTERRUPT_STUB);
+                ctx.set(ADDRESS, FfmpegLayouts.FMT_INTERRUPT_CALLBACK + 8, abortFlag);
+                MemorySegment dict = arena.allocate(ADDRESS);
+                dict.set(ADDRESS, 0, MemorySegment.NULL);
+                String openUrl = inputUrl;
+                if (source.live()) {
+                    LiveHlsFeed f = new LiveHlsFeed(inputUrl, source.headers(), source.serverNowMs(),
+                            source.liveEpochMs() + Math.floorDiv(targetUs, 1000));
+                    feed = f;
+                    domainOffsetUs.clear();
+                    lastSequence = Long.MIN_VALUE;
+                    byte[] scratch = new byte[LIVE_IO_BUFFER];
+                    MemorySegment read = Linker.nativeLinker().upcallStub(
+                            MethodHandles.insertArguments(LIVE_READ, 0, f, scratch),
+                            FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT), arena);
+                    io = ff.ioAlloc(LIVE_IO_BUFFER, read);
+                    if (io.equals(MemorySegment.NULL)) {
+                        throw new IllegalStateException("avio_alloc_context failed");
+                    }
+                    ctx.set(ADDRESS, FfmpegLayouts.FMT_PB, io);
+                    openUrl = "";
+                } else if (FfmpegHttpIo.handles(inputUrl)) {
+                    http = new FfmpegHttpIo.Session(ff, source.headers());
+                    session = http;
+                    try {
+                        http.install(ctx, inputUrl);
+                    } catch (java.io.IOException e) {
+                        recordHttpStatus(http.lastStatus());
+                        if (!closing.get() && pending.get() == null) {
+                            fail("cannot open: " + e.getMessage());
+                        }
+                        ff.formatFreeContext(ctx);
+                        http.close();
+                        session = null;
+                        arena.close();
+                        return null;
+                    }
+                    // the HLS demuxer must not try FFmpeg's HTTP keep-alive on our streams
+                    ff.dictSet(dict, "http_persistent", "0", arena);
+                    ff.dictSet(dict, "http_multiple", "0", arena);
+                } else {
+                    for (Map.Entry<String, String> e : options.formatOptions().entrySet()) {
+                        ff.dictSet(dict, e.getKey(), e.getValue(), arena);
+                    }
+                }
+                MemorySegment ctxCell = arena.allocate(ADDRESS);
+                ctxCell.set(ADDRESS, 0, ctx);
+                int r = ff.openInput(ctxCell, openUrl, dict, arena);
+                ff.dictFree(dict);
+                if (r < 0) {
+                    ctx = MemorySegment.NULL; // freed by avformat_open_input
+                    if (!closing.get() && pending.get() == null) {
+                        LiveHlsFeed f = feed;
+                        String why = f != null && f.failure() != null ? f.failure()
+                                : http != null && http.lastError() != null ? http.lastError() : ff.error(r);
+                        if (http != null) {
+                            recordHttpStatus(http.lastStatus());
+                        }
+                        fail("cannot open: " + why);
+                    }
+                    ff.ioFree(io);
+                    if (http != null) {
+                        http.close();
+                        session = null;
+                    }
+                    arena.close();
+                    return null;
+                }
+                ctx = ctxCell.get(ADDRESS, 0).reinterpret(1024);
+                r = ff.findStreamInfo(ctx);
+                if (r < 0) {
+                    Opened o = new Opened(ctx, io, arena, http);
+                    closeOpened(o);
+                    if (!closing.get()) {
+                        fail("cannot read stream info: " + ff.error(r));
+                    }
+                    return null;
+                }
+                return new Opened(ctx, io, arena, http);
+            } catch (RuntimeException e) {
+                ff.formatFreeContext(ctx);
+                ff.ioFree(io);
+                if (http != null) {
+                    http.close();
+                    session = null;
+                }
+                arena.close();
+                throw e;
+            }
+        }
+
+        /** Finds the wanted streams of a freshly opened input. */
+        private boolean discover(MemorySegment ctx) {
+            int nbStreams = Ffmpeg.i32(ctx, FfmpegLayouts.FMT_NB_STREAMS);
+            MemorySegment streams = Ffmpeg.ptr(ctx, FfmpegLayouts.FMT_STREAMS, (long) nbStreams * 8);
+            int vi = wantVideo ? ff.findBestStream(ctx, FfmpegLayouts.MEDIA_VIDEO, -1) : -1;
+            int ai = wantAudio ? ff.findBestStream(ctx, FfmpegLayouts.MEDIA_AUDIO, vi >= 0 ? vi : -1) : -1;
+            video = vi >= 0 ? StreamInfo.of(streams, vi, 0) : null;
+            audio = ai >= 0 ? StreamInfo.of(streams, ai, 0) : null;
+            if (primary && source.audioUrl() == null) {
+                if (video == null && audio == null) {
+                    fail("no audio or video stream");
+                    return false;
+                }
+                hasVideo = video != null;
+                hasAudio = audio != null;
+            } else if (primary) {
+                if (video == null) {
+                    fail("no video stream in the video input");
+                    return false;
+                }
+                hasVideo = true;
+            } else if (audio == null) {
+                fail("no audio stream in the audio input");
+                return false;
+            }
+            return true;
+        }
+
+        /** Embedded text subtitle streams by stream index (primary, non-live input only). */
+        private Map<Integer, StreamInfo> subtitles = Map.of();
+        private final Map<Integer, String> subtitleCodecs = new HashMap<>();
+
+        private Map<Integer, StreamInfo> discoverSubtitles(MemorySegment ctx, long base) {
+            int nbStreams = Ffmpeg.i32(ctx, FfmpegLayouts.FMT_NB_STREAMS);
+            MemorySegment streams = Ffmpeg.ptr(ctx, FfmpegLayouts.FMT_STREAMS, (long) nbStreams * 8);
+            Map<Integer, StreamInfo> found = new HashMap<>();
+            List<EmbeddedSubtitle> list = new ArrayList<>();
+            for (int i = 0; i < nbStreams; i++) {
+                StreamInfo si = StreamInfo.of(streams, i, base);
+                if (Ffmpeg.i32(si.par, FfmpegLayouts.PAR_CODEC_TYPE) != FfmpegLayouts.MEDIA_SUBTITLE) {
+                    continue;
+                }
+                String codec = ff.codecName(Ffmpeg.i32(si.par, FfmpegLayouts.PAR_CODEC_ID));
+                if (SubtitleText.fromPacket(codec, new byte[0]) == null) {
+                    continue; // bitmap subtitles (PGS, DVB, VobSub) are not rendered
+                }
+                MemorySegment meta = si.stream.get(ADDRESS, FfmpegLayouts.STREAM_METADATA);
+                String lang = meta.equals(MemorySegment.NULL) ? null : ff.dictGet(meta, "language");
+                String title = meta.equals(MemorySegment.NULL) ? null : ff.dictGet(meta, "title");
+                lang = lang == null || lang.equalsIgnoreCase("und") ? "" : lang.toLowerCase(Locale.ROOT);
+                list.add(new EmbeddedSubtitle(i, codec, lang, title == null ? "" : title));
+                found.put(i, si);
+                subtitleCodecs.put(i, codec);
+            }
+            embeddedSubtitles = List.copyOf(list);
+            if (!list.isEmpty()) {
+                LOG.info("Text subtitle streams: {}", list);
+            }
+            return found;
+        }
+
+        private void routeSubtitle(MemorySegment pkt, StreamInfo si) {
+            long pts = Ffmpeg.i64(pkt, FfmpegLayouts.PKT_PTS);
             int size = Ffmpeg.i32(pkt, FfmpegLayouts.PKT_SIZE);
-            (si == video ? videoPackets : audioPackets).put(pkt, ptsUs, durUs, size);
+            if (pts == FfmpegLayouts.NOPTS || size <= 0) {
+                return;
+            }
+            long startUs = si.toUs(pts);
+            long durUs = si.durationToUs(Ffmpeg.i64(pkt, FfmpegLayouts.PKT_DURATION));
+            byte[] data = Ffmpeg.ptr(pkt, FfmpegLayouts.PKT_DATA, size).toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
+            String text = SubtitleText.fromPacket(subtitleCodecs.get(si.index), data);
+            if (text != null && !text.isEmpty()) {
+                // a cue without a duration lasts until replaced; 5 s keeps it from sticking forever
+                embeddedCues(si.index).add(new SubtitleCue(startUs, startUs + (durUs > 0 ? durUs : 5_000_000), text));
+            }
+        }
+
+        /** Live reopen: maps the new context's streams onto the decoders' streams. */
+        private boolean rediscover(Opened o) {
+            int nbStreams = Ffmpeg.i32(o.ctx, FfmpegLayouts.FMT_NB_STREAMS);
+            MemorySegment streams = Ffmpeg.ptr(o.ctx, FfmpegLayouts.FMT_STREAMS, (long) nbStreams * 8);
+            int vi = video != null ? ff.findBestStream(o.ctx, FfmpegLayouts.MEDIA_VIDEO, -1) : -1;
+            int ai = audio != null ? ff.findBestStream(o.ctx, FfmpegLayouts.MEDIA_AUDIO, vi >= 0 ? vi : -1) : -1;
+            if (video != null && vi < 0 || audio != null && ai < 0) {
+                fail("live stream changed its streams");
+                return false;
+            }
+            o.videoIndex = vi;
+            o.audioIndex = ai;
+            o.videoIn = vi >= 0 ? StreamInfo.of(streams, vi, 0) : null;
+            o.audioIn = ai >= 0 ? StreamInfo.of(streams, ai, 0) : null;
+            return true;
+        }
+
+        /**
+         * Opens the decoders here, while the format context (which owns the codec parameters) is certainly
+         * alive, then starts their threads.
+         *
+         * @return false when a decoder could not be opened (the player failed)
+         */
+        private boolean startDecoders() {
+            MemorySegment vctx = video != null ? openDecoder(video, true) : MemorySegment.NULL;
+            if (video != null && vctx.equals(MemorySegment.NULL)) {
+                return false;
+            }
+            MemorySegment actx = audio != null ? openDecoder(audio, false) : MemorySegment.NULL;
+            if (audio != null && actx.equals(MemorySegment.NULL)) {
+                ff.codecFreeContext(vctx);
+                if (videoHardwareAttached) {
+                    HardwareDecoder.releaseDeferred();
+                }
+                return false;
+            }
+            if (video != null) {
+                final StreamInfo v = video;
+                videoThread = Thread.ofPlatform().daemon().name("MineTV video").start(() -> videoMain(v, vctx));
+            }
+            if (audio != null) {
+                final StreamInfo a = audio;
+                audioThread = Thread.ofPlatform().daemon().name("MineTV audio").start(() -> audioMain(a, actx));
+            }
+            return true;
+        }
+
+        private void closeOpened(Opened o) {
+            if (o == null) {
+                return;
+            }
+            ff.closeInput(o.ctx);
+            ff.ioFree(o.io);
+            if (o.http != null) {
+                o.http.close();
+                if (session == o.http) {
+                    session = null;
+                }
+            }
+            o.arena.close();
+            LiveHlsFeed f = feed;
+            if (f != null) {
+                f.close();
+            }
+        }
+
+        private void shutdown(boolean ownsDecoders) {
+            closing.set(true);
+            abortFlag.set(JAVA_INT, 0, 1);
+            videoPackets.close();
+            audioPackets.close();
+            frames.close();
+            for (Input other : inputs) {
+                if (other != this) {
+                    other.stop();
+                }
+            }
+            if (ownsDecoders) {
+                if (video != null) {
+                    joinQuietly(videoThread);
+                }
+                if (audio != null) {
+                    joinQuietly(audioThread);
+                    AudioOutput out = audioOut;
+                    audioOut = null;
+                    if (out != null) {
+                        out.close();
+                    }
+                }
+            }
+            if (state != State.FAILED) {
+                state = State.CLOSED;
+            }
+        }
+
+        /** An open AVFormatContext with its custom I/O and stream mapping. */
+        private final class Opened {
+            final MemorySegment ctx;
+            final MemorySegment io;
+            final Arena arena;
+            final FfmpegHttpIo.Session http;
+            int videoIndex;
+            int audioIndex;
+            StreamInfo videoIn;
+            StreamInfo audioIn;
+
+            Opened(MemorySegment ctx, MemorySegment io, Arena arena, FfmpegHttpIo.Session http) {
+                this.ctx = ctx;
+                this.io = io;
+                this.arena = arena;
+                this.http = http;
+                this.videoIndex = video != null ? video.index : -1;
+                this.audioIndex = audio != null ? audio.index : -1;
+            }
+
+            /** @return the stream of this context that feeds the decoder stream {@code si} */
+            StreamInfo infoFor(StreamInfo si) {
+                StreamInfo s = si == video ? videoIn : audioIn;
+                return s != null ? s : si;
+            }
+        }
+    }
+
+    private static final int LIVE_IO_BUFFER = 64 * 1024;
+    private static final MethodHandle LIVE_READ;
+
+    static {
+        try {
+            LIVE_READ = MethodHandles.lookup().findStatic(MediaPlayer.class, "liveRead",
+                    MethodType.methodType(int.class, LiveHlsFeed.class, byte[].class, MemorySegment.class,
+                            MemorySegment.class, int.class));
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    @SuppressWarnings("unused") // AVIO read_packet callback, called from native code through the upcall stub
+    private static int liveRead(LiveHlsFeed feed, byte[] scratch, MemorySegment opaque, MemorySegment buf,
+                                int size) {
+        try {
+            int n = feed.read(scratch, Math.min(size, scratch.length));
+            if (n < 0) {
+                return FfmpegLayouts.ERROR_EOF;
+            }
+            MemorySegment.copy(scratch, 0, buf.reinterpret(size), java.lang.foreign.ValueLayout.JAVA_BYTE, 0, n);
+            return n;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return FfmpegLayouts.ERROR_EXIT;
         }
     }
 
@@ -756,25 +1565,7 @@ public final class MediaPlayer implements AutoCloseable {
             s = ff.seekFile(ctx, -1, Long.MIN_VALUE, ts, Long.MAX_VALUE, 0);
         }
         if (s < 0) {
-            LOG.warn("Seek of {} to {} µs failed: {}", url, ts, ff.error(s));
-        }
-    }
-
-    private void shutdown(MemorySegment ctx) {
-        closing.set(true);
-        videoPackets.close();
-        audioPackets.close();
-        frames.close();
-        joinQuietly(videoThread);
-        joinQuietly(audioThread);
-        ff.closeInput(ctx);
-        AudioOutput out = audioOut;
-        audioOut = null;
-        if (out != null) {
-            out.close();
-        }
-        if (state != State.FAILED) {
-            state = State.CLOSED;
+            LOG.warn("Seek of {} to {} µs failed: {}", Http.shorten(url), ts, ff.error(s));
         }
     }
 
@@ -783,9 +1574,23 @@ public final class MediaPlayer implements AutoCloseable {
             return;
         }
         t.interrupt();
-        try {
-            t.join(5000);
-        } catch (InterruptedException e) {
+        // The caller is usually interrupted itself (close() interrupts the demux threads): a plain join would
+        // return at once and native resources would be freed under a running decoder.
+        boolean interrupted = Thread.interrupted();
+        long deadline = System.nanoTime() + 10_000_000_000L;
+        while (t.isAlive()) {
+            long left = deadline - System.nanoTime();
+            if (left <= 0) {
+                LOG.error("{} did not stop within 10 s", t.getName());
+                break;
+            }
+            try {
+                t.join(Math.max(1, left / 1_000_000));
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
             Thread.currentThread().interrupt();
         }
     }
@@ -802,6 +1607,10 @@ public final class MediaPlayer implements AutoCloseable {
                     Ffmpeg.rational(st, FfmpegLayouts.STREAM_AVG_FRAME_RATE));
         }
 
+        StreamInfo withBase(long base) {
+            return new StreamInfo(index, stream, par, tbNum, tbDen, base, avgFps);
+        }
+
         long toUs(long ts) {
             return TimeBase.toMicros(ts, tbNum, tbDen) - baseUs;
         }
@@ -812,6 +1621,14 @@ public final class MediaPlayer implements AutoCloseable {
     }
 
     private MemorySegment openDecoder(StreamInfo si, boolean video) {
+        return openDecoder(si, video, video && options.hardwareDecoding());
+    }
+
+    /**
+     * Opens a decoder for {@code si}. With {@code hardware}, a video decoder gets the shared hardware device
+     * ({@link HardwareDecoder}); when that decoder cannot be opened it is opened again in software.
+     */
+    private MemorySegment openDecoder(StreamInfo si, boolean video, boolean hardware) {
         int codecId = Ffmpeg.i32(si.par, FfmpegLayouts.PAR_CODEC_ID);
         MemorySegment codec = ff.findDecoder(codecId);
         if (codec.equals(MemorySegment.NULL)) {
@@ -820,10 +1637,26 @@ public final class MediaPlayer implements AutoCloseable {
         }
         MemorySegment cctx = ff.codecAllocContext(codec);
         int r = ff.parametersToContext(cctx, si.par);
+        String hwWhy = null;
         if (r >= 0) {
             ff.optSet(cctx, "pkt_timebase", si.tbNum + "/" + si.tbDen);
-            ff.optSetInt(cctx, "threads", video ? 0 : 1);
+            ff.optSetInt(cctx, "threads", video ? SOFTWARE_VIDEO_THREADS : 1);
+            if (hardware) {
+                hwWhy = HardwareDecoder.attach(ff, cctx, codec);
+                if (hwWhy == null) {
+                    // one thread: frame threads add a GPU surface each and cost ~200 MB of private memory per
+                    // decoder (HardwareDecoder); -Dminetv.hw.threads overrides it for measurements
+                    ff.optSetInt(cctx, "threads", Integer.getInteger("minetv.hw.threads", 1));
+                }
+            }
             r = ff.codecOpen(cctx, codec);
+        }
+        if (r < 0 && hardware && hwWhy == null) {
+            ff.codecFreeContext(cctx);
+            LOG.warn("Hardware decoder for {} did not open ({}), using software", Http.shorten(url), ff.error(r));
+            MemorySegment sw = openDecoder(si, video, false);
+            videoDecoder = "software (" + HardwareDecoder.api() + " failed to open)";
+            return sw;
         }
         if (r < 0) {
             ff.codecFreeContext(cctx);
@@ -833,6 +1666,9 @@ public final class MediaPlayer implements AutoCloseable {
         String name = codec.reinterpret(64).get(ADDRESS, FfmpegLayouts.CODEC_NAME).reinterpret(64).getString(0);
         if (video) {
             videoCodec = name;
+            videoHardwareAttached = hardware && hwWhy == null;
+            videoDecoder = videoHardwareAttached ? HardwareDecoder.api() + " (opening)"
+                    : hardware ? "software (" + hwWhy + ")" : "software";
         } else {
             audioCodec = name;
         }
@@ -847,16 +1683,24 @@ public final class MediaPlayer implements AutoCloseable {
 
     // ================================================================== video thread
 
-    private void videoMain(StreamInfo si) {
-        MemorySegment cctx = MemorySegment.NULL;
+    private void videoMain(StreamInfo si, MemorySegment firstCtx) {
+        MemorySegment cctx = firstCtx;
         MemorySegment frame = MemorySegment.NULL;
+        MemorySegment swFrame = MemorySegment.NULL;
         MemorySegment sws = MemorySegment.NULL;
+        boolean waitKey = false;
+        boolean decoderKnown = false;
+        // audio-only mode: the packets since the last keyframe, replayed when video is enabled again
+        ArrayDeque<PacketQueue.Taken<MemorySegment>> gop = new ArrayDeque<>();
+        ArrayDeque<PacketQueue.Taken<MemorySegment>> replay = new ArrayDeque<>();
+        long gopBytes = 0;
+        long gopStartUs = Long.MIN_VALUE;
+        boolean gopValid = false;
+        boolean wasEnabled = true;
+        long resumeFloorUs = Long.MIN_VALUE;
         try (Arena arena = Arena.ofConfined()) {
-            cctx = openDecoder(si, true);
-            if (cctx.equals(MemorySegment.NULL)) {
-                return;
-            }
             frame = ff.frameAlloc();
+            swFrame = ff.frameAlloc();
             MemorySegment dstData = arena.allocate(8L * 4);
             MemorySegment dstStride = arena.allocate(4L * 4);
             long defaultDur = si.avgFps > 0 ? Math.round(1_000_000 / si.avgFps) : 40_000;
@@ -871,7 +1715,24 @@ public final class MediaPlayer implements AutoCloseable {
                     skipping = true;
                 }
                 if (!draining) {
-                    PacketQueue.Taken<MemorySegment> t = videoPackets.take(100);
+                    boolean enabled = videoEnabled;
+                    if (enabled && !wasEnabled) {
+                        ff.flushBuffers(cctx); // video resumes after an audio-only stretch
+                        if (gopValid && !gop.isEmpty()) {
+                            lastResumeReplayed = gop.size();
+                            replay.addAll(gop); // decode the current group of pictures up to the clock
+                            resumeFloorUs = pacingClockUs();
+                        } else {
+                            lastResumeReplayed = -1;
+                            waitKey = true; // no complete group kept: start at the next keyframe
+                        }
+                        gop.clear();
+                        gopBytes = 0;
+                        gopValid = false;
+                        nextPts = Long.MIN_VALUE;
+                    }
+                    wasEnabled = enabled;
+                    PacketQueue.Taken<MemorySegment> t = replay.isEmpty() ? videoPackets.take(100) : replay.poll();
                     if (t == null) {
                         continue;
                     }
@@ -880,6 +1741,47 @@ public final class MediaPlayer implements AutoCloseable {
                         gen = t.serial();
                         req = requestFor(gen);
                         nextPts = Long.MIN_VALUE;
+                        resumeFloorUs = Long.MIN_VALUE;
+                        freeAll(gop);
+                        gopBytes = 0;
+                        gopValid = false;
+                    }
+                    if (!enabled && !t.endOfStream()) {
+                        if (keyPacket(t.item())) {
+                            freeAll(gop);
+                            gopBytes = 0;
+                            gopStartUs = t.ptsUs();
+                            gopValid = true;
+                        }
+                        if (gopValid) {
+                            gop.add(t);
+                            gopBytes += Ffmpeg.i32(t.item(), FfmpegLayouts.PKT_SIZE);
+                            if (keepLimitExceeded(gopBytes, gopStartUs, t.ptsUs(), options.resumeKeepBytes(),
+                                    options.resumeKeepUs())) {
+                                freeAll(gop); // too much to keep: resume at the next keyframe instead (§6)
+                                gopBytes = 0;
+                                gopValid = false;
+                            }
+                        } else {
+                            ff.packetFree(t.item());
+                        }
+                        // Hold the next packet until the clock reaches this one: the demuxer keeps its usual lead.
+                        while (t.ptsUs() != Long.MIN_VALUE && !videoEnabled && !closing.get()
+                                && generation.get() == gen) {
+                            long c = pacingClockUs();
+                            if (c != SmoothedClock.NONE && c >= t.ptsUs()) {
+                                break;
+                            }
+                            Thread.sleep(10);
+                        }
+                        continue;
+                    }
+                    if (waitKey && !t.endOfStream()) {
+                        if ((Ffmpeg.i32(t.item(), FfmpegLayouts.PKT_FLAGS) & FfmpegLayouts.PKT_FLAG_KEY) == 0) {
+                            ff.packetFree(t.item()); // the new software decoder starts at a keyframe
+                            continue;
+                        }
+                        waitKey = false;
                     }
                     int r = ff.sendPacket(cctx, t.endOfStream() ? MemorySegment.NULL : t.item());
                     if (!t.endOfStream()) {
@@ -921,26 +1823,87 @@ public final class MediaPlayer implements AutoCloseable {
                     nextPts = pts + dur;
                     long discardBefore = req.follow()
                             ? req.effectiveTarget(System.nanoTime()) - FOLLOW_VIDEO_MARGIN_US : req.targetUs();
+                    if (resumeFloorUs != Long.MIN_VALUE) {
+                        discardBefore = Math.max(discardBefore, resumeFloorUs); // resuming: up to the clock
+                    }
                     if (pts + dur <= discardBefore) {
                         ff.frameUnref(frame); // accurate seek: decode and discard up to the target
                         continue;
                     }
-                    sws = convert(frame, sws, dstData, dstStride, pts, dur, gen);
+                    MemorySegment picture = frame;
+                    int fmt = Ffmpeg.i32(frame, FfmpegLayouts.FRAME_FORMAT);
+                    boolean hwFrame = fmt >= 0 && fmt == HardwareDecoder.hwPixFmt();
+                    if (!decoderKnown) {
+                        decoderKnown = true;
+                        if (videoHardwareAttached) {
+                            videoDecoder = hwFrame ? HardwareDecoder.api()
+                                    : "software (" + HardwareDecoder.api() + " declined the stream)";
+                            hardwarePool = hwFrame ? HardwareDecoder.pool(ff, cctx) : null;
+                            int[] hp = hardwarePool;
+                            LOG.info("Video decoder of {}: {} {}{}", Http.shorten(url), videoCodec, videoDecoder,
+                                    hp == null ? "" : ", pool of " + hp[0] + " surfaces " + hp[1] + "x" + hp[2]
+                                            + ", " + hp[3] + " decoder threads");
+                        }
+                    }
+                    if (hwFrame) {
+                        int tr = ff.hwframeTransfer(swFrame, frame); // GPU surface → system memory (NV12/P010)
+                        if (tr < 0) {
+                            ff.frameUnref(frame);
+                            LOG.warn("Hardware frame transfer failed for {} ({}), switching to software decoding",
+                                    Http.shorten(url), ff.error(tr));
+                            MemorySegment soft = openDecoder(si, true, false);
+                            if (soft.equals(MemorySegment.NULL)) {
+                                return; // failed (reported by openDecoder)
+                            }
+                            ff.codecFreeContext(cctx);
+                            HardwareDecoder.releaseDeferred();
+                            cctx = soft;
+                            videoHardwareAttached = false;
+                            videoDecoder = "software (" + HardwareDecoder.api() + " failed while decoding)";
+                            waitKey = true;
+                            break;
+                        }
+                        picture = swFrame;
+                        hardwareFrames++;
+                    }
+                    sws = convert(picture, sws, dstData, dstStride, pts, dur, gen);
+                    resumeFloorUs = Long.MIN_VALUE;
+                    videoResync = false;
                     ff.frameUnref(frame);
+                    if (picture != frame) {
+                        ff.frameUnref(swFrame);
+                    }
                 }
             }
         } catch (InterruptedException e) {
             // closing
         } catch (Throwable t) {
             if (!closing.get()) {
-                LOG.error("Video thread of {} crashed", url, t);
+                LOG.error("Video thread of {} crashed", Http.shorten(url), t);
                 fail(String.valueOf(t.getMessage()));
             }
         } finally {
             ff.swsFree(sws);
             ff.frameFree(frame);
+            ff.frameFree(swFrame);
             ff.codecFreeContext(cctx);
+            if (videoHardwareAttached) {
+                HardwareDecoder.releaseDeferred(); // let Direct3D free the surface pool now
+            }
+            freeAll(gop);
+            freeAll(replay);
         }
+    }
+
+    /** Frees the packets of {@code list}; @return 0 */
+    private long freeAll(ArrayDeque<PacketQueue.Taken<MemorySegment>> list) {
+        for (PacketQueue.Taken<MemorySegment> t : list) {
+            if (t.item() != null) {
+                ff.packetFree(t.item());
+            }
+        }
+        list.clear();
+        return 0;
     }
 
     private MemorySegment convert(MemorySegment frame, MemorySegment sws, MemorySegment dstData,
@@ -967,20 +1930,47 @@ public final class MediaPlayer implements AutoCloseable {
             frames.recycle(slot);
             throw new IllegalStateException("swscale cannot convert pixel format " + fmt);
         }
-        ByteBuffer pixels = slot.pixels();
-        dstData.set(ADDRESS, 0, MemorySegment.ofBuffer(pixels));
-        dstStride.set(JAVA_INT, 0, dw * 4);
+        // FFmpeg's buffer rules (FrameLayout): 64-byte aligned start and stride, padding after the last row.
+        ByteBuffer buffer = slot.buffer();
+        dstData.set(ADDRESS, 0, MemorySegment.ofBuffer(buffer));
+        dstStride.set(JAVA_INT, 0, slot.stride());
         ff.swsScale(next, frame.asSlice(FfmpegLayouts.FRAME_DATA, 64), frame.asSlice(FfmpegLayouts.FRAME_LINESIZE, 32),
                 0, h, dstData, dstStride);
+        repeatLastColumn(buffer, slot.layout());
         slot.setTiming(pts, dur, gen);
         videoWidth = dw;
         videoHeight = dh;
         frames.publish(slot);
+        if (gen > videoReadyGen) {
+            videoReadyGen = gen;
+            refreshOutputPause(); // the start gate opens
+        }
         return next;
+    }
+
+    /**
+     * The texture is as wide as the stride and only {@code width} columns are drawn: copying the last column
+     * into the first padding column keeps linear filtering at the right edge from blending in stale bytes.
+     */
+    static void repeatLastColumn(ByteBuffer buffer, FrameLayout layout) {
+        int w = layout.width();
+        if (layout.stridePixels() <= w) {
+            return;
+        }
+        int stride = layout.stride();
+        for (int y = 0, row = 0; y < layout.height(); y++, row += stride) {
+            buffer.putInt(row + w * 4, buffer.getInt(row + (w - 1) * 4));
+        }
     }
 
     /** @return {w, h} scaled down to fit {@code maxW × maxH}, keeping the aspect ratio; even sizes */
     static int[] fitWithin(int w, int h, int maxW, int maxH) {
+        if (h > w && maxW > maxH) {
+            // portrait video (Shorts): the cap is a resolution class, so 1080p allows 1080×1920
+            int t = maxW;
+            maxW = maxH;
+            maxH = t;
+        }
         if (w <= maxW && h <= maxH) {
             return new int[] {w, h};
         }
@@ -1166,8 +2156,14 @@ public final class MediaPlayer implements AutoCloseable {
             int g = generation.get();
             AudioOutput out = audioFactory.open(rate, 2, g);
             out.setGain(gain);
-            out.setPaused(paused);
-            audioOut = out;
+            double[] sp = spatialPos;
+            out.setSpatial(spatial, sp[0], sp[1], sp[2]);
+            synchronized (gateLock) {
+                boolean want = outputShouldPause();
+                out.setPaused(want);
+                outPaused = want;
+                audioOut = out;
+            }
             outRate = rate;
             // A seek between reading the generation and publishing the output could not flush it: do it now.
             int now = generation.get();
@@ -1279,7 +2275,7 @@ public final class MediaPlayer implements AutoCloseable {
             mediaCursorUs += got * usPerSample;
             int skip = 0;
             if (!started) {
-                long target = req.startTarget(System.nanoTime());
+                long target = heldStartTarget(mediaCursorUs);
                 if (mediaCursorUs <= target) {
                     return true; // accurate seek: whole chunk before the target
                 }
@@ -1297,6 +2293,26 @@ public final class MediaPlayer implements AutoCloseable {
             ByteBuffer pcm = outBuf.asSlice((long) skip * 4, (long) frames * 4).asByteBuffer();
             AudioOutput out = audioOut;
             return out != null && out.write(pcm, frames, ptsUs, mediaUs, gen);
+        }
+
+        /**
+         * The start target for the first kept sample. In a following start the target moves on while the video
+         * decoder works up to it; the output stays paused until the first frame is published (start gate), so
+         * audio written earlier would start late by that wait. Instead the first chunk that reaches the target
+         * is held here until the video is ready, and the target is re-evaluated, so chunks overtaken meanwhile
+         * are discarded like any audio before a seek target.
+         *
+         * @param chunkEndUs media time at the end of the chunk being considered
+         */
+        private long heldStartTarget(double chunkEndUs) throws InterruptedException {
+            long target = req.startTarget(System.nanoTime());
+            while (chunkEndUs > target && req.follow() && hasVideo && videoEnabled && videoReadyGen < gen
+                    && generation.get() == gen && System.nanoTime() - gateStartNanos < START_GATE_NANOS
+                    && !closing.get()) {
+                Thread.sleep(2);
+                target = req.startTarget(System.nanoTime());
+            }
+            return target;
         }
 
         /**
@@ -1319,7 +2335,7 @@ public final class MediaPlayer implements AutoCloseable {
                 mediaCursorUs += n * usPerSample;
                 int skip = 0;
                 if (!started) {
-                    long target = req.startTarget(System.nanoTime());
+                    long target = heldStartTarget(mediaCursorUs);
                     if (mediaCursorUs <= target) {
                         continue;
                     }
@@ -1350,15 +2366,10 @@ public final class MediaPlayer implements AutoCloseable {
         }
     }
 
-    private void audioMain(StreamInfo si) {
-        MemorySegment cctx = MemorySegment.NULL;
+    private void audioMain(StreamInfo si, MemorySegment cctx) {
         MemorySegment frame = MemorySegment.NULL;
         AudioPipeline pipe = null;
         try (Arena arena = Arena.ofConfined()) {
-            cctx = openDecoder(si, false);
-            if (cctx.equals(MemorySegment.NULL)) {
-                return;
-            }
             frame = ff.frameAlloc();
             pipe = new AudioPipeline(si, arena);
             int gen = 0;
@@ -1411,7 +2422,7 @@ public final class MediaPlayer implements AutoCloseable {
             // closing
         } catch (Throwable t) {
             if (!closing.get()) {
-                LOG.error("Audio thread of {} crashed", url, t);
+                LOG.error("Audio thread of {} crashed", Http.shorten(url), t);
                 fail(String.valueOf(t.getMessage()));
             }
         } finally {

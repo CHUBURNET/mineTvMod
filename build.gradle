@@ -16,7 +16,8 @@ def autoTestArgs = { run ->
     if (media) {
         run.vmArg "-Dminetv.autotest=${media}"
         ["minetv.autotest.seconds", "minetv.autotest.shot", "minetv.autotest.gain", "minetv.autotest.start",
-                "minetv.autotest.server", "minetv.autotest.debug"].each { key ->
+                "minetv.autotest.server", "minetv.autotest.debug", "minetv.autotest.menu", "minetv.autotest.subs",
+                "minetv.autotest.quality", "minetv.autotest.rapid"].each { key ->
             def value = System.getProperty(key)
             if (value) {
                 run.vmArg "-D${key}=${value}"
@@ -26,6 +27,28 @@ def autoTestArgs = { run ->
             run.vmArg "-Dminetv.autotest.gain=0.1"
         }
         run.programArgs "--quickPlaySingleplayer", System.getProperty("minetv.autotest.world", "mtvtest")
+    }
+    // M7 measurements (M7Test): ./gradlew runClientOpenGL -Dminetv.m7=stress|worlds|screens [-Dminetv.m7.urls=..]
+    //     [-Dminetv.m7.hw=true|false] [-Dminetv.m7.cycles=n] [-Dminetv.m7.runDir=run/compat]
+    def m7 = System.getProperty("minetv.m7")
+    if (m7) {
+        ["minetv.m7", "minetv.m7.urls", "minetv.m7.hw", "minetv.m7.cycles", "minetv.m7.maxFps", "minetv.m7.screens", "minetv.m7.part", "minetv.m7.uploads", "minetv.m7.noMedia", "minetv.video.threads", "minetv.irisProgram"].each { key ->
+            def value = System.getProperty(key)
+            if (value) {
+                run.vmArg "-D${key}=${value}"
+            }
+        }
+        run.vmArg "-Xlog:gc:file=m7-gc.log"
+        if (Boolean.getBoolean("minetv.m7.nmt")) {
+            run.vmArg "-Dminetv.m7.nmt=true"
+            run.vmArg "-XX:NativeMemoryTracking=summary"
+        }
+        run.programArgs "--width", "1280", "--height", "720"
+        run.programArgs "--quickPlaySingleplayer", System.getProperty("minetv.autotest.world", "mtvtest")
+    }
+    def runDir = System.getProperty("minetv.m7.runDir")
+    if (runDir) {
+        run.runDir runDir
     }
 }
 
@@ -49,6 +72,15 @@ loom {
             programArgs "--graphicsBackend", "vulkan"
             vmArg "--enable-native-access=ALL-UNNAMED"
             autoTestArgs(it)
+        }
+
+        // M7: dedicated Fabric server with class-load logging (verifies that no client class is loaded).
+        serverCheck {
+            server()
+            name "MineTV dedicated server check"
+            runDir "run/servercheck"
+            ideConfigGenerated false
+            vmArg "-Xlog:class+load=info:file=classload.log"
         }
 
         // M4 two-client sync test (./gradlew syncTest): launched by the orchestrator, not from the IDE.
@@ -86,6 +118,16 @@ loom {
 
 repositories {
     mavenCentral()
+    // NewPipeExtractor and its nanojson fork are published only on jitpack
+    exclusiveContent {
+        forRepository { maven { url = "https://jitpack.io" } }
+        filter { includeGroup "com.github.TeamNewPipe" }
+    }
+    // ModMenu: compile-only API for the optional "Configure" button (not bundled, not required)
+    exclusiveContent {
+        forRepository { maven { url = "https://maven.terraformersmc.com/releases" } }
+        filter { includeGroup "com.terraformersmc" }
+    }
 }
 
 configurations {
@@ -98,10 +140,27 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // optional ModMenu integration: only the API is compiled against; MineTV runs without ModMenu
+    clientCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
 
     // LuckPerms (and other providers) through the de-facto Fabric permissions API; bundled (jar-in-jar).
     implementation "me.lucko:fabric-permissions-api:${project.fabric_permissions_api_version}"
     include "me.lucko:fabric-permissions-api:${project.fabric_permissions_api_version}"
+
+    // M5 resolvers (YouTube through NewPipeExtractor, GPLv3). Its runtime dependencies are bundled explicitly
+    // (jar-in-jar); nothing is downloaded at runtime.
+    [
+        "com.github.TeamNewPipe:NewPipeExtractor:${project.newpipe_version}",
+        "com.github.TeamNewPipe:nanojson:${project.nanojson_version}",
+        "org.jsoup:jsoup:${project.jsoup_version}",
+        "com.google.protobuf:protobuf-javalite:${project.protobuf_lite_version}",
+        "org.mozilla:rhino:${project.rhino_version}",
+        "org.mozilla:rhino-engine:${project.rhino_version}",
+    ].each { dep ->
+        implementation(dep) { transitive = false }
+        include(dep)
+    }
+    compileOnly "com.google.code.findbugs:jsr305:3.0.2"
 
     testImplementation platform("org.junit:junit-bom:${project.junit_version}")
     testImplementation "org.junit.jupiter:junit-jupiter"
@@ -162,7 +221,20 @@ test {
     dependsOn extractFfmpegNatives
     systemProperty "minetv.test.natives", ffmpegNativesDir.get().asFile.absolutePath + "/natives/windows-x86_64"
     systemProperty "minetv.test.media", System.getProperty("minetv.test.media", "")
-    jvmArgs "--enable-native-access=ALL-UNNAMED"
+    systemProperty "minetv.test.network", System.getProperty("minetv.test.network", "false")
+    systemProperty "minetv.test.scheme", System.getProperty("minetv.test.scheme", "https")
+    System.properties.findAll { String s = it.key.toString(); s.startsWith("minetv.yt.") || s.startsWith("minetv.tw.") || s.startsWith("minetv.hwmem.") }.each { k, v -> systemProperty k.toString(), v.toString() }
+    systemProperty "minetv.test.closePause", System.getProperty("minetv.test.closePause", "0")
+    ["minetv.test.switchQualities", "minetv.test.switchRounds", "minetv.test.switchSeed", "minetv.test.leakCycles", "minetv.test.leakResolve", "minetv.video.threads", "minetv.test.hwSeconds", "minetv.test.hwmem", "jdk.nio.maxCachedBufferSize"].each { k ->
+        if (System.getProperty(k)) {
+            systemProperty k, System.getProperty(k)
+        }
+    }
+    if (Boolean.getBoolean("minetv.test.nmt")) { // EngineLeakNetworkTest: JVM native memory by category
+        systemProperty "minetv.test.nmt", "true"
+        jvmArgs "-XX:NativeMemoryTracking=summary"
+    }
+    jvmArgs "--enable-native-access=ALL-UNNAMED", "-XX:ErrorFile=" + layout.buildDirectory.get().asFile.absolutePath + "/hs_err_test_%p.log"
     testLogging {
         events "failed", "standard_out"
         exceptionFormat "full"
@@ -171,9 +243,11 @@ test {
 
 // ---------------------------------------------------------------------------------------------------------------
 // M4 two-client sync test (PLAN.md §8):
-//   ./gradlew syncTest -Dminetv.synctest.media=<mp4> [-Dminetv.synctest.scenario=default|long]
+//   ./gradlew syncTest -Dminetv.synctest.media=<mp4> [-Dminetv.synctest.scenario=default|long|live|switch -Dminetv.synctest.liveUrl=<url>
+//       -Dminetv.synctest.switchUrl=<YouTube URL with several qualities and dubs>]
 //       [-Dminetv.synctest.minutes=30] [-Dminetv.synctest.server=fabric|paper
 //        -Dminetv.synctest.paperJar=<paper.jar> -Dminetv.synctest.pluginJar=<MineTV plugin jar>]
+//       [-Dminetv.synctest.proxyDelay=150 -Dminetv.synctest.proxyJitter=50]  (client B through a latency proxy)
 // prepareSyncLaunch writes the exact command lines of the three Loom runs (classpath arg file, JVM args, main
 // class, program args, run dir); the orchestrator starts them as separate processes and drives the server console.
 sourceSets {
@@ -228,9 +302,19 @@ tasks.register("syncTest", JavaExec) {
              "--server", System.getProperty("minetv.synctest.server", "fabric"),
              "--port", syncTestPort,
              "--out", layout.buildDirectory.dir("synctest").get().asFile.absolutePath]
+    if (System.getProperty("minetv.synctest.switchUrl")) {
+        a += ["--switch-url", System.getProperty("minetv.synctest.switchUrl")]
+    }
+    if (System.getProperty("minetv.synctest.liveUrl")) {
+        a += ["--live-url", System.getProperty("minetv.synctest.liveUrl")]
+    }
     if (System.getProperty("minetv.synctest.paperJar")) {
         a += ["--paper-jar", System.getProperty("minetv.synctest.paperJar"),
               "--plugin-jar", System.getProperty("minetv.synctest.pluginJar", "")]
+    }
+    if (System.getProperty("minetv.synctest.proxyDelay")) {
+        a += ["--proxy-delay", System.getProperty("minetv.synctest.proxyDelay"),
+              "--proxy-jitter", System.getProperty("minetv.synctest.proxyJitter", "0")]
     }
     args = a
     ignoreExitValue = false
@@ -240,4 +324,6 @@ jar {
     from("LICENSE") {
         rename { "${it}_${project.archives_base_name}" }
     }
+    // FFmpeg (LGPL) and the bundled libraries: their notices travel with the binary
+    from("THIRD_PARTY_NOTICES.md")
 }

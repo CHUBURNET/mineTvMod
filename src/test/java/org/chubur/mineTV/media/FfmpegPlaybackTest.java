@@ -73,7 +73,7 @@ class FfmpegPlaybackTest {
                 if (first == Long.MIN_VALUE) {
                     first = f.ptsUs();
                 }
-                assertEquals(f.width() * f.height() * 4, f.pixels().remaining());
+                assertEquals(f.stride() * f.height(), f.pixels().remaining());
                 uploads++;
                 p.releaseFrame(f);
             }

@@ -40,6 +40,8 @@ public final class ClientSession {
     private @Nullable ClockPingSchedule pingSchedule;
     private volatile @Nullable HelloAck helloAck;
     private volatile Consumer<ClientSetting> settingHandler = setting -> { };
+    private volatile Consumer<OpenMenu> menuHandler = open -> { };
+    private volatile @Nullable Selection selection;
 
     public ClientSession(Consumer<C2SPacket> sender, int capabilities) {
         this.sender = sender;
@@ -73,6 +75,16 @@ public final class ClientSession {
     /** @param handler applies {@code ClientSetting} packets (players, later the per-screen settings) */
     public void setSettingHandler(Consumer<ClientSetting> handler) {
         this.settingHandler = handler;
+    }
+
+    /** @param handler opens the screen menu on the server's {@code OpenMenu} reply */
+    public void setMenuHandler(Consumer<OpenMenu> handler) {
+        this.menuHandler = handler;
+    }
+
+    /** @return the wand selection the server reported last (MOD_PROMPT §6 outline), or null */
+    public @Nullable Selection selection() {
+        return selection;
     }
 
     /** Called once the server can receive {@code minetv:main} (on join, or when it registers the channel). */
@@ -137,7 +149,12 @@ public final class ClientSession {
             case PermissionsUpdate perms -> screens.onPermissions(perms.screenId(), perms.permissions());
             case Denied denied -> showDenied(denied.reasonTranslationKey());
             case ClientSetting setting -> settingHandler.accept(setting);
-            default -> MineTV.LOG.debug("{} is handled by a later milestone", packet.getClass().getSimpleName());
+            case OpenMenu open -> {
+                screens.onPermissions(open.screenId(), open.permissions());
+                menuHandler.accept(open);
+            }
+            case Selection sel -> selection = sel.pos1() == null && sel.pos2() == null ? null : sel;
+            default -> MineTV.LOG.debug("Unexpected {} from the server", packet.getClass().getSimpleName());
         }
     }
 
@@ -153,6 +170,7 @@ public final class ClientSession {
         }
         helloAck = ack;
         state = State.ACTIVE;
+        org.chubur.mineTV.media.resolve.ResolverService.setPlaylistLimit(ack.playlistImportLimit());
         MineTV.LOG.info("MineTV handshake complete (max {}x{}, radius {}, sources 0x{}, playlist limit {})",
                 ack.maxWidth(), ack.maxHeight(), ack.maxRadius(), Integer.toHexString(ack.allowedSources()),
                 ack.playlistImportLimit());
@@ -160,9 +178,12 @@ public final class ClientSession {
 
     private void showDenied(String key) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            // Unknown keys fall back to the key itself, as §10.1 requires.
-            mc.player.sendOverlayMessage(Component.translatableWithFallback(key, key));
+        // Unknown keys fall back to the key itself, as §10.1 requires.
+        Component reason = Component.translatableWithFallback(key, key);
+        if (org.chubur.mineTV.client.gui.MineTvMenuScreen.isOpen()) {
+            org.chubur.mineTV.client.gui.MineTvMenuScreen.toast(reason); // §10.1: a menu toast while the menu is open
+        } else if (mc.player != null) {
+            mc.player.sendOverlayMessage(reason);
         }
     }
 
@@ -174,6 +195,7 @@ public final class ClientSession {
 
     public void close() {
         screens.clear();
+        selection = null;
         state = State.DORMANT;
         pingSchedule = null;
     }

@@ -40,10 +40,16 @@ import java.util.regex.Pattern;
  * collects them and reports, for every event, each client's drift to the server timeline and the
  * difference between the two clients 10 s after the event (target ±80 ms), the settle time and the worst
  * drift afterwards. Scenario {@code long} plays the media for {@code --minutes} with client A only and
- * reports A/V offset and timeline drift at the start, middle and end.
+ * reports A/V offset and timeline drift at the start, middle and end. Scenario {@code switch} (M6) plays a
+ * YouTube video with several qualities and dubs ({@code --switch-url}) and has each client change its own
+ * quality and audio track during SHARED playback ({@code execute as <player> run mtv quality|audiotrack …}, the
+ * server's {@code ClientSetting}); besides the per-second samples, the clients log every tick of each switch
+ * ({@code [SWITCH-TRACE]}), and the report gives the worst drift of the picture on screen during each switch.
  *
  * <p>Arguments: {@code --launch <dir> --media <file> [--server fabric|paper] [--paper-jar <jar>]
- * [--plugin-jar <jar>] [--scenario default|long] [--minutes 30] [--port 25577] [--out <dir>]}.
+ * [--plugin-jar <jar>] [--scenario default|long|live] [--live-url <url>] [--minutes 30] [--port 25577] [--out <dir>]
+ * [--proxy-delay <ms> --proxy-jitter <ms>]}. With a proxy delay, client B connects through a {@link LatencyProxy}
+ * that delays each direction by delay ± jitter; client A stays direct. The report is then {@code report-<server>-proxy.md}.
  */
 public final class SyncOrchestrator {
 
@@ -54,10 +60,34 @@ public final class SyncOrchestrator {
     private static final Pattern AV = Pattern.compile("\\[A/V] '(\\S+)' t=\\S+ clock=\\S+ frames=(\\d+) drop=(\\d+) "
             + "offset mean=([+-]?[\\d.]+)ms p95\\|\\.\\|=([\\d.]+)ms max\\|\\.\\|=([\\d.]+)ms \\| fps=(\\d+)");
     private static final long TARGET_MS = 80;
+    private static final Pattern SWITCH = Pattern.compile("\\[SWITCH] screen=sync to=(\\S+) quality=(\\S+) audio=(\\S+) "
+            + "afterMs=(\\d+) candidateDriftMs=(\\S+) newMinusOldMs=(\\S+)");
+    private static final Pattern TRACE = Pattern.compile("\\[SWITCH-TRACE] screen=sync t=(\\d+) phase=(\\S+) "
+            + "drift=(\\S+) cand=(\\S+) wallMs=(\\d+)");
+    /** Default media of the switch scenario: a YouTube video with 12 qualities and dozens of dubs. */
+    private static final String SWITCH_URL = "https://www.youtube.com/watch?v=0e3GPea1Tyg";
+
+    /** One {@code [SWITCH]} line: a candidate replaced the player. */
+    record Swap(String client, long receivedMs, String to, String quality, String audio, long afterMs,
+                Double candidateDrift, Double newMinusOld) {
+    }
+
+    /** One {@code [SWITCH-TRACE]} line (one client tick during a switch). */
+    record Trace(String client, long wallMs, String phase, Double drift, Double cand) {
+    }
+
+    private final List<Swap> swaps = new CopyOnWriteArrayList<>();
+    private final List<Trace> traces = new CopyOnWriteArrayList<>();
 
     /** One {@code [SYNC]} line. */
+    /**
+     * One {@code [SYNC]} line. {@code ownDrift} is the client's own view (clock − timeline at its estimated
+     * {@code serverNow}); {@code drift} is the true one: all processes run on one machine and the server's
+     * timeline uses wall time, so the timeline at the true server time is known from {@code wallMs}, and
+     * {@code drift = ownDrift + (serverNow − wallMs)·speed} while playing. The clock-sync error is included.
+     */
     record Sample(String client, long serverNow, long wallMs, String state, long rev, Double drift, double comp,
-                  double speed, String player, int seeks, int seekLat, Double followRes) {
+                  double speed, String player, int seeks, int seekLat, Double followRes, Double ownDrift) {
     }
 
     /** One {@code [A/V]} window (one second). */
@@ -78,6 +108,7 @@ public final class SyncOrchestrator {
     private final Map<String, Long> firstSampleMs = new ConcurrentHashMap<>();
     private Proc server;
     private HttpServer media;
+    private LatencyProxy proxy;
 
     private SyncOrchestrator(Map<String, String> opts) {
         this.opts = opts;
@@ -129,6 +160,17 @@ public final class SyncOrchestrator {
                 throw new IOException("incomplete launch file " + file);
             }
             return new Launch(java, dir, jvm, main, args);
+        }
+
+        /** @return this launch with the {@code --quickPlayMultiplayer} address replaced */
+        Launch withServer(String address) {
+            List<String> a = new ArrayList<>(args);
+            int i = a.indexOf("--quickPlayMultiplayer");
+            if (i < 0 || i + 1 >= a.size()) {
+                throw new IllegalStateException("launch has no --quickPlayMultiplayer: " + args);
+            }
+            a.set(i + 1, address);
+            return new Launch(java, dir, jvm, main, a);
         }
 
         List<String> command(List<String> extraJvm, List<String> extraArgs) {
@@ -236,12 +278,29 @@ public final class SyncOrchestrator {
     private void onLine(String proc, String line) {
         Matcher m = SYNC.matcher(line);
         if (m.find() && m.group(1).equals("sync")) {
-            Sample s = new Sample(proc, Long.parseLong(m.group(5)), Long.parseLong(m.group(18)), m.group(3),
-                    Long.parseLong(m.group(4)), num(m.group(8)), Double.parseDouble(m.group(10)),
-                    Double.parseDouble(m.group(11)), m.group(12), Integer.parseInt(m.group(13)),
-                    Integer.parseInt(m.group(14)), num(m.group(15)));
+            long serverNow = Long.parseLong(m.group(5));
+            long wall = Long.parseLong(m.group(18));
+            String state = m.group(3);
+            double speed = Double.parseDouble(m.group(11));
+            Double own = num(m.group(8));
+            Double drift = own == null ? null
+                    : own + ("PLAYING".equals(state) ? (serverNow - wall) * speed : 0.0);
+            Sample s = new Sample(proc, serverNow, wall, state, Long.parseLong(m.group(4)), drift,
+                    Double.parseDouble(m.group(10)), speed, m.group(12), Integer.parseInt(m.group(13)),
+                    Integer.parseInt(m.group(14)), num(m.group(15)), own);
             samples.add(s);
-            firstSampleMs.putIfAbsent(proc, s.serverNow());
+            firstSampleMs.putIfAbsent(proc, s.wallMs());
+            return;
+        }
+        Matcher sw = SWITCH.matcher(line);
+        if (sw.find()) {
+            swaps.add(new Swap(proc, System.currentTimeMillis(), sw.group(1), sw.group(2), sw.group(3),
+                    Long.parseLong(sw.group(4)), num(sw.group(5)), num(sw.group(6))));
+            return;
+        }
+        Matcher tr = TRACE.matcher(line);
+        if (tr.find()) {
+            traces.add(new Trace(proc, Long.parseLong(tr.group(5)), tr.group(2), num(tr.group(3)), num(tr.group(4))));
             return;
         }
         Matcher a = AV.matcher(line);
@@ -414,16 +473,29 @@ public final class SyncOrchestrator {
     private int run() throws Exception {
         Files.createDirectories(out);
         Path launchDir = Path.of(opts.getOrDefault("launch", "build/synctest/launch"));
-        Path mediaFile = Path.of(opts.getOrDefault("media", ""));
-        if (!Files.isRegularFile(mediaFile)) {
-            say("media file not found: %s (pass -Dminetv.synctest.media=<file>)", mediaFile);
-            return 2;
-        }
         int port = Integer.parseInt(opts.getOrDefault("port", "25577"));
         String kind = opts.getOrDefault("server", "fabric");
         String scenario = opts.getOrDefault("scenario", "default");
-        String url = startMediaServer(mediaFile);
-        say("media %s served as %s", mediaFile, url);
+        String url;
+        if ("switch".equals(scenario)) {
+            url = opts.getOrDefault("switch-url", SWITCH_URL);
+            say("switch scenario on %s", url);
+        } else if ("live".equals(scenario)) {
+            url = opts.getOrDefault("live-url", "");
+            if (url.isEmpty()) {
+                say("scenario live needs -Dminetv.synctest.liveUrl=<live stream URL>");
+                return 2;
+            }
+            say("live stream %s", url);
+        } else {
+            Path mediaFile = Path.of(opts.getOrDefault("media", ""));
+            if (!Files.isRegularFile(mediaFile)) {
+                say("media file not found: %s (pass -Dminetv.synctest.media=<file>)", mediaFile);
+                return 2;
+            }
+            url = startMediaServer(mediaFile);
+            say("media %s served as %s", mediaFile, url);
+        }
 
         Launch clientA = Launch.read(launchDir.resolve("syncClientA.launch"));
         Launch clientB = Launch.read(launchDir.resolve("syncClientB.launch"));
@@ -491,6 +563,15 @@ public final class SyncOrchestrator {
     }
 
     private int defaultScenario(Launch clientB, String url, Path template) throws Exception {
+        boolean live = "live".equals(opts.getOrDefault("scenario", "default"));
+        long delay = Long.parseLong(opts.getOrDefault("proxy-delay", "0"));
+        long jitter = Long.parseLong(opts.getOrDefault("proxy-jitter", "0"));
+        if (delay > 0) {
+            int port = Integer.parseInt(opts.getOrDefault("port", "25577"));
+            proxy = new LatencyProxy(port + 1, new InetSocketAddress("127.0.0.1", port), delay, jitter);
+            clientB = clientB.withServer("localhost:" + proxy.port());
+            say("client B goes through a latency proxy on port %d: %d ± %d ms each way", proxy.port(), delay, jitter);
+        }
         Thread.sleep(20_000); // A alone for a while, so B joins a running timeline
         long bStart = System.currentTimeMillis();
         startClient(clientB, "clientB", "watch", url, template);
@@ -502,7 +583,18 @@ public final class SyncOrchestrator {
         say("client B opened the screen %.1f s after launch", (joined - bStart) / 1000.0);
         Thread.sleep(Math.max(0, joined + 25_000 - System.currentTimeMillis()));
         events.add(new Event("join (B late)", "-", joined, System.currentTimeMillis()));
+        if (live) {
+            // Live (MOD_PROMPT §4): no seek, pause or speed; both follow PDT serverNow − liveLatencyTarget, so
+            // the drift is shown PDT − (true now − latency) and A−B is the PDT divergence of the two clients.
+            for (int i = 1; i <= 4; i++) {
+                step("live steady " + i, null, 30_000);
+            }
+            return report();
+        }
         String s = " --screen sync";
+        if ("switch".equals(opts.getOrDefault("scenario", "default"))) {
+            return switchScenario(s);
+        }
         step("seek +4 min (to 5:00)", "mtv seek 5:00" + s, 25_000);
         step("seek back (to 1:00)", "mtv seek 1:00" + s, 25_000);
         step("seek +5 s (small)", "mtv seek +5" + s, 20_000);
@@ -514,16 +606,87 @@ public final class SyncOrchestrator {
         return report();
     }
 
+    /**
+     * Quality and dub changes of one client at a time while both play SHARED (MOD_PROMPT §4 seamless switching;
+     * criterion: no client leaves ±80 ms because of a switch).
+     */
+    private int switchScenario(String s) throws Exception {
+        String[][] plan = {
+                {"B: quality 480p", "SyncB", "mtv quality 480p" + s},
+                {"A: quality 720p", "SyncA", "mtv quality 720p" + s},
+                {"B: dub es", "SyncB", "mtv audiotrack es" + s},
+                {"A: dub ru", "SyncA", "mtv audiotrack ru" + s},
+                {"B: quality 1080p + original audio", "SyncB", "mtv quality 1080p" + s},
+                {"A: original audio", "SyncA", "mtv audiotrack default" + s},
+        };
+        for (String[] p : plan) {
+            step(p[0], "execute as " + p[1] + " run " + p[2], 25_000);
+            if (p[0].startsWith("B: quality 1080p")) {
+                server.command("execute as SyncB run mtv audiotrack default" + s);
+            }
+        }
+        return report();
+    }
+
+    /** The switch section of the report: per event, the client that switched and its worst drift. */
+    private void switchReport(StringBuilder sb) {
+        sb.append("\n## Quality / audio-track switches (one client switches, the other keeps playing)\n\n");
+        sb.append("Per tick (`[SWITCH-TRACE]`, 20 Hz) from the request until 3 s after the swap: drift of the "
+                + "picture on screen (the old player while the candidate warms up, then the new one) to the client's "
+                + "own timeline estimate, and the candidate's drift. The swap happens when the candidate stayed within "
+                + "±30 ms for 3 ticks; the audio then cross-fades over 50 ms.\n\n");
+        sb.append("| event | client | request → swap (s) | candidate drift at swap (ms) | new − old at swap (ms) | "
+                + "max |drift| on screen during switch (ms) | ticks traced | max |drift| A / B whole window (ms, 1 Hz) | "
+                + "max |A−B| (ms) | result |\n");
+        sb.append("|---|---|---|---|---|---|---|---|---|---|\n");
+        boolean allOk = true;
+        for (Event e : events) {
+            if (!e.name().contains(":")) {
+                continue;
+            }
+            String client = e.name().startsWith("A") ? "clientA" : "clientB";
+            Optional<Swap> sw = swaps.stream().filter(x -> x.client().equals(client) && x.receivedMs() >= e.atMs()
+                    && x.receivedMs() < e.untilMs()).findFirst();
+            List<Trace> tr = traces.stream().filter(x -> x.client().equals(client) && x.wallMs() >= e.atMs()
+                    && x.wallMs() < e.untilMs()).toList();
+            double maxShown = tr.stream().filter(x -> x.drift() != null).mapToDouble(x -> Math.abs(x.drift()))
+                    .max().orElse(Double.NaN);
+            List<Sample> wa = window("clientA", e);
+            List<Sample> wb = window("clientB", e);
+            double ma = maxAbsAfter(wa, e.atMs());
+            double mb = maxAbsAfter(wb, e.atMs());
+            double maxDiff = 0;
+            for (Sample x : wa) {
+                if (x.drift() == null) {
+                    continue;
+                }
+                long sec = x.wallMs() / 1000;
+                Optional<Sample> y = wb.stream().filter(z -> z.wallMs() / 1000 == sec && z.drift() != null).findFirst();
+                if (y.isPresent()) {
+                    maxDiff = Math.max(maxDiff, Math.abs(x.drift() - y.get().drift()));
+                }
+            }
+            boolean ok = sw.isPresent() && maxShown <= TARGET_MS && ma <= TARGET_MS && mb <= TARGET_MS
+                    && maxDiff <= TARGET_MS;
+            allOk &= ok;
+            sb.append(String.format(Locale.ROOT, "| %s | %s | %s | %s | %s | %.1f | %d | %.1f / %.1f | %.1f | %s |%n",
+                    e.name(), client.substring(6), sw.map(x -> String.format(Locale.ROOT, "%.1f", x.afterMs() / 1000.0)).orElse("no swap"),
+                    sw.map(x -> ms(x.candidateDrift())).orElse("—"), sw.map(x -> ms(x.newMinusOld())).orElse("—"),
+                    maxShown, tr.size(), ma, mb, maxDiff, ok ? "OK" : "FAIL"));
+        }
+        sb.append(allOk ? "\nAll switches within ±80 ms.\n" : "\nSome switches FAILED the ±80 ms criterion.\n");
+    }
+
     // ================================================================== evaluation
 
     /** Drift values of one client inside an event window, by server time. */
     private List<Sample> window(String client, Event e) {
-        return samples.stream().filter(x -> x.client().equals(client) && x.serverNow() >= e.atMs()
-                && x.serverNow() < e.untilMs()).sorted(Comparator.comparingLong(Sample::serverNow)).toList();
+        return samples.stream().filter(x -> x.client().equals(client) && x.wallMs() >= e.atMs()
+                && x.wallMs() < e.untilMs()).sorted(Comparator.comparingLong(Sample::wallMs)).toList();
     }
 
     private static Optional<Sample> at(List<Sample> w, long t) {
-        return w.stream().filter(x -> x.serverNow() >= t && x.drift() != null).findFirst();
+        return w.stream().filter(x -> x.wallMs() >= t && x.drift() != null).findFirst();
     }
 
     private static String ms(Double v) {
@@ -539,7 +702,7 @@ public final class SyncOrchestrator {
             }
             if (Math.abs(x.drift()) <= TARGET_MS) {
                 if (from == null) {
-                    from = (x.serverNow() - t0) / 1000.0;
+                    from = (x.wallMs() - t0) / 1000.0;
                 }
             } else {
                 from = null;
@@ -549,15 +712,27 @@ public final class SyncOrchestrator {
     }
 
     private static double maxAbsAfter(List<Sample> w, long t) {
-        return w.stream().filter(x -> x.serverNow() >= t && x.drift() != null)
+        return w.stream().filter(x -> x.wallMs() >= t && x.drift() != null)
                 .mapToDouble(x -> Math.abs(x.drift())).max().orElse(Double.NaN);
     }
 
     private int report() throws IOException {
         StringBuilder sb = new StringBuilder();
-        String kind = opts.getOrDefault("server", "fabric");
+        boolean live = "live".equals(opts.getOrDefault("scenario", "default"));
+        String kind = (live ? "live-" : "") + opts.getOrDefault("server", "fabric") + (proxy != null ? "-proxy" : "");
         sb.append("# MineTV two-client sync test (").append(kind).append(" server)\n\n");
-        sb.append("Drift = client player position − server timeline (ms, + = ahead), sampled once per server second. ")
+        if (live) {
+            sb.append("Live stream ").append(opts.get("live-url")).append(": drift = shown PDT − (true server time − "
+                    + "liveLatencyTarget), so A−B is the PDT divergence between the two clients.\n\n");
+        }
+        if (proxy != null) {
+            double[] st = proxy.stats();
+            sb.append(String.format(Locale.ROOT, "Client B through a TCP latency proxy: %s ± %s ms per direction "
+                    + "(applied over %.0f chunks: mean %.1f ms, max %.1f ms one way). Client A direct.%n%n",
+                    opts.get("proxy-delay"), opts.getOrDefault("proxy-jitter", "0"), st[0], st[1], st[2]));
+        }
+        sb.append("Drift = client player position − server timeline at the true server time (ms, + = ahead; includes the "
+                + "client's clock-sync error), sampled once per server second. ")
                 .append("“@10 s” = first sample ≥ 10 s after the event. Target |drift| and |A−B| ≤ 80 ms.\n\n");
         sb.append("| event | A @10 s | B @10 s | A−B @10 s | settle A / B (s) | max |drift| A / B after 10 s | max |A−B| after 10 s | result |\n");
         sb.append("|---|---|---|---|---|---|---|---|\n");
@@ -572,11 +747,11 @@ public final class SyncOrchestrator {
             double maxDiff = 0;
             boolean first = true;
             for (Sample x : wa) {
-                if (x.drift() == null || x.serverNow() < t10) {
+                if (x.drift() == null || x.wallMs() < t10) {
                     continue;
                 }
-                long sec = x.serverNow() / 1000;
-                Optional<Sample> y = wb.stream().filter(z -> z.serverNow() / 1000 == sec && z.drift() != null).findFirst();
+                long sec = x.wallMs() / 1000;
+                Optional<Sample> y = wb.stream().filter(z -> z.wallMs() / 1000 == sec && z.drift() != null).findFirst();
                 if (y.isPresent()) {
                     double d = x.drift() - y.get().drift();
                     if (first) {
@@ -618,6 +793,11 @@ public final class SyncOrchestrator {
                     res.isEmpty() ? "—" : String.format(Locale.ROOT, "%+.1f", res.get(res.size() / 2))));
         }
         sb.append("\nResult: ").append(allOk ? "**all events within ±80 ms**" : "**some events outside ±80 ms**").append('\n');
+        boolean switching = "switch".equals(opts.getOrDefault("scenario", "default"));
+        if (switching) {
+            switchReport(sb);
+            kind = "switch-" + kind;
+        }
         Path file = out.resolve("report-" + kind + ".md");
         Files.writeString(file, sb.toString(), StandardCharsets.UTF_8);
         writeSamples();
@@ -627,10 +807,12 @@ public final class SyncOrchestrator {
     }
 
     private void writeSamples() throws IOException {
-        StringBuilder csv = new StringBuilder("client,serverNow,wallMs,state,rev,drift,comp,speed,player,seeks,seekLat\n");
+        StringBuilder csv = new StringBuilder(
+                "client,serverNow,wallMs,state,rev,drift,ownDrift,comp,speed,player,seeks,seekLat\n");
         for (Sample s : samples) {
-            csv.append(String.format(Locale.ROOT, "%s,%d,%d,%s,%d,%s,%.4f,%.2f,%s,%d,%d%n", s.client(), s.serverNow(),
-                    s.wallMs(), s.state(), s.rev(), s.drift() == null ? "" : s.drift().toString(), s.comp(), s.speed(),
+            csv.append(String.format(Locale.ROOT, "%s,%d,%d,%s,%d,%s,%s,%.4f,%.2f,%s,%d,%d%n", s.client(), s.serverNow(),
+                    s.wallMs(), s.state(), s.rev(), s.drift() == null ? "" : s.drift().toString(),
+                    s.ownDrift() == null ? "" : s.ownDrift().toString(), s.comp(), s.speed(),
                     s.player(), s.seeks(), s.seekLat()));
         }
         StringBuilder ev = new StringBuilder("name,command,atMs,untilMs\n");
@@ -676,8 +858,8 @@ public final class SyncOrchestrator {
             long w1 = start + windows[i][1];
             List<AvWindow> av = avWindows.stream().filter(x -> x.client().equals("clientA") && x.receivedMs() >= w0
                     && x.receivedMs() < w1).toList();
-            List<Sample> ss = samples.stream().filter(x -> x.client().equals("clientA") && x.serverNow() >= w0
-                    && x.serverNow() < w1 && x.drift() != null).toList();
+            List<Sample> ss = samples.stream().filter(x -> x.client().equals("clientA") && x.wallMs() >= w0
+                    && x.wallMs() < w1 && x.drift() != null).toList();
             int frames = av.stream().mapToInt(AvWindow::frames).sum();
             int drops = av.stream().mapToInt(AvWindow::drop).sum();
             double mean = frames == 0 ? 0 : av.stream().mapToDouble(x -> x.mean() * x.frames()).sum() / frames;
@@ -697,7 +879,7 @@ public final class SyncOrchestrator {
         long corrected = all.stream().filter(x -> Math.abs(x.comp() - 1) > 1e-6).count();
         int framesAll = avWindows.stream().filter(x -> x.client().equals("clientA")).mapToInt(AvWindow::frames).sum();
         int dropsAll = avWindows.stream().filter(x -> x.client().equals("clientA")).mapToInt(AvWindow::drop).sum();
-        double maxDriftAll = all.stream().filter(x -> x.drift() != null && x.serverNow() >= start + 10_000)
+        double maxDriftAll = all.stream().filter(x -> x.drift() != null && x.wallMs() >= start + 10_000)
                 .mapToDouble(x -> Math.abs(x.drift())).max().orElse(Double.NaN);
         sb.append(String.format(Locale.ROOT, "%nWhole run: %d frames, %d dropped, max |drift| after the first 10 s "
                         + "%.1f ms, seeks %d, seconds with compensation active %d of %d.%n", framesAll, dropsAll,
@@ -721,6 +903,13 @@ public final class SyncOrchestrator {
         }
         if (media != null) {
             media.stop(0);
+        }
+        if (proxy != null) {
+            try {
+                proxy.close();
+            } catch (IOException e) {
+                // shutting down
+            }
         }
     }
 }

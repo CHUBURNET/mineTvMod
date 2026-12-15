@@ -96,6 +96,11 @@ public final class AvSyncStats {
             return maxAbs;
         }
 
+        /** @return frame-weighted mean offset in µs */
+        public long meanUs() {
+            return Math.round(weightedMean);
+        }
+
         public long frames() {
             return frames;
         }

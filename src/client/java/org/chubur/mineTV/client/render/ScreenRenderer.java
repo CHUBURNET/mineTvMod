@@ -68,7 +68,7 @@ public final class ScreenRenderer {
         black = new VideoTexture("MineTV black");
         ByteBuffer px = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
         px.put(0, (byte) 0).put(1, (byte) 0).put(2, (byte) 0).put(3, (byte) 255);
-        black.upload(px, 1, 1);
+        black.upload(px, 1, 1, 1);
         Minecraft.getInstance().getTextureManager().register(BLACK, black);
     }
 

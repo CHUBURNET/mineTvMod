@@ -1,0 +1,51 @@
+[hwmem software] SAMPLE phase=start private=234 gpu=-
+[hwmem software] POOL cycle=1 decoder=software codec=h264 size=1920x1080 pool=- shown=2081 peak=1478
+[hwmem software] SAMPLE phase=playing1 private=1473 gpu=-
+[hwmem software] SAMPLE phase=closed1 private=499 gpu=-
+[hwmem software] POOL cycle=2 decoder=software codec=h264 size=1920x1080 pool=- shown=2086 peak=1517
+[hwmem software] SAMPLE phase=playing2 private=1509 gpu=-
+[hwmem software] SAMPLE phase=closed2 private=508 gpu=-
+[hwmem software] POOL cycle=3 decoder=software codec=h264 size=1920x1080 pool=- shown=2081 peak=1532
+[hwmem software] SAMPLE phase=playing3 private=1519 gpu=-
+[hwmem software] SAMPLE phase=closed3 private=509 gpu=-
+[hwmem hw-default] SAMPLE phase=start private=242 gpu=-
+[hwmem hw-default] POOL cycle=1 decoder=d3d11va codec=h264 size=1920x1080 pool=[33,1920,1088,13] shown=2067 peak=1845
+[hwmem hw-default] SAMPLE phase=playing1 private=1845 gpu=dc52:617/173
+[hwmem hw-default] SAMPLE phase=closed1 private=1244 gpu=dc52:313/140
+[hwmem hw-default] POOL cycle=2 decoder=d3d11va codec=h264 size=1920x1080 pool=[33,1920,1088,13] shown=2056 peak=2093
+[hwmem hw-default] SAMPLE phase=playing2 private=2090 gpu=dc52:617/170
+[hwmem hw-default] SAMPLE phase=closed2 private=1378 gpu=dc52:313/137
+[hwmem hw-default] POOL cycle=3 decoder=d3d11va codec=h264 size=1920x1080 pool=[33,1920,1088,13] shown=2080 peak=2407
+[hwmem hw-default] SAMPLE phase=playing3 private=2201 gpu=dc52:617/155
+[hwmem hw-default] SAMPLE phase=closed3 private=1300 gpu=dc52:313/122
+[hwmem hw-threads1] SAMPLE phase=start private=243 gpu=-
+[hwmem hw-threads1] POOL cycle=1 decoder=d3d11va codec=h264 size=1920x1080 pool=[20,1920,1088,1] shown=2074 peak=1203
+[hwmem hw-threads1] SAMPLE phase=playing1 private=1193 gpu=dc52:385/167
+[hwmem hw-threads1] SAMPLE phase=closed1 private=635 gpu=dc52:385/167
+[hwmem hw-threads1] POOL cycle=2 decoder=d3d11va codec=h264 size=1920x1080 pool=[20,1920,1088,1] shown=2086 peak=1117
+[hwmem hw-threads1] SAMPLE phase=playing2 private=1102 gpu=dc52:385/170
+[hwmem hw-threads1] SAMPLE phase=closed2 private=587 gpu=dc52:385/170
+[hwmem hw-threads1] POOL cycle=3 decoder=d3d11va codec=h264 size=1920x1080 pool=[20,1920,1088,1] shown=2090 peak=1075
+[hwmem hw-threads1] SAMPLE phase=playing3 private=1054 gpu=dc52:385/173
+[hwmem hw-threads1] SAMPLE phase=closed3 private=593 gpu=dc52:385/173
+[hwmem hw-adapter0] SAMPLE phase=start private=242 gpu=-
+[hwmem hw-adapter0] POOL cycle=1 decoder=d3d11va codec=h264 size=1920x1080 pool=[33,1920,1088,13] shown=2064 peak=1797
+[hwmem hw-adapter0] SAMPLE phase=playing1 private=1790 gpu=dc52:616/128
+[hwmem hw-adapter0] SAMPLE phase=closed1 private=1135 gpu=dc52:313/95
+[hwmem hw-adapter0] POOL cycle=2 decoder=d3d11va codec=h264 size=1920x1080 pool=[33,1920,1088,13] shown=2063 peak=2041
+[hwmem hw-adapter0] SAMPLE phase=playing2 private=2034 gpu=dc52:617/176
+[hwmem hw-adapter0] SAMPLE phase=closed2 private=1324 gpu=dc52:313/143
+[hwmem hw-adapter0] POOL cycle=3 decoder=d3d11va codec=h264 size=1920x1080 pool=[33,1920,1088,13] shown=2077 peak=2164
+[hwmem hw-adapter0] SAMPLE phase=playing3 private=2153 gpu=dc52:617/170
+[hwmem hw-adapter0] SAMPLE phase=closed3 private=1188 gpu=dc52:313/137
+[hwmem hw-adapter1] SAMPLE phase=start private=243 gpu=-
+[hwmem hw-adapter1] POOL cycle=1 decoder=d3d11va codec=h264 size=1920x1080 pool=[33,1920,1088,13] shown=2053 peak=1931
+[hwmem hw-adapter1] SAMPLE phase=playing1 private=1927 gpu=1278:0/889
+[hwmem hw-adapter1] SAMPLE phase=closed1 private=626 gpu=1278:0/19
+[hwmem hw-adapter1] POOL cycle=2 decoder=d3d11va codec=h264 size=1920x1080 pool=[33,1920,1088,13] shown=1565 peak=2233
+[hwmem hw-adapter1] SAMPLE phase=playing2 private=2224 gpu=1278:0/926
+[hwmem hw-adapter1] SAMPLE phase=closed2 private=609 gpu=1278:0/21
+[hwmem hw-adapter1] POOL cycle=3 decoder=d3d11va codec=h264 size=1920x1080 pool=[33,1920,1088,13] shown=2066 peak=2155
+[hwmem hw-adapter1] SAMPLE phase=playing3 private=2148 gpu=1278:0/859
+[hwmem hw-adapter1] SAMPLE phase=closed3 private=690 gpu=1278:0/21
+# gpu=<adapter LUID tail>:<dedicated MB>/<shared MB>; dc52 = adapter 0 (RTX 4060), 1278 = adapter 1 (UHD 730); pool=[surfaces,width,height,decoder threads]
