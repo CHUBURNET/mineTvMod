@@ -137,6 +137,12 @@ public final class MtvCommand {
         root.then(screenCommand("flip", Nodes.USE, (ctx, s, a, screen) ->
                 result(s, core().screens().flip(a, screen), "cmd.flipped",
                         Messages.text("facing", screen.facing().name().toLowerCase(Locale.ROOT)))));
+        root.then(screenCommand("rotate", Nodes.USE, (ctx, s, a, screen) ->
+                rotated(s, screen, core().screens().rotateClockwise(a, screen)))
+                .then(Commands.argument("degrees", IntegerArgumentType.integer())
+                        .suggests((c, b) -> suggest(b, List.of("0", "90", "180", "270")))
+                        .executes(ctx -> withScreen(ctx, null, MtvCommand::rotate))
+                        .then(screenFlag(MtvCommand::rotate))));
         root.then(screenCommand("lock", Nodes.USE, (ctx, s, a, screen) ->
                 result(s, core().screens().setLocked(a, screen, true), "cmd.locked")));
         root.then(screenCommand("unlock", Nodes.USE, (ctx, s, a, screen) ->
@@ -154,8 +160,10 @@ public final class MtvCommand {
                 ClientSettingKey.LOCAL_PAUSE, "", () -> core().engine().pause(a, screen), "cmd.paused", true)));
         root.then(screenCommand("next", Nodes.USE, (ctx, s, a, screen) ->
                 result(s, core().engine().next(a, screen), "cmd.next")));
+        // PROTOCOL.md §11.3: PREV restarts the item; in LOCAL that is the sender's own playback.
         root.then(screenCommand("prev", Nodes.USE, (ctx, s, a, screen) ->
-                result(s, core().engine().prev(a, screen), "cmd.prev")));
+                timeline(s, a, screen, ClientSettingKey.LOCAL_SEEK, "0",
+                        () -> core().engine().prev(a, screen), "cmd.prev", false)));
         root.then(greedyScreenCommand("seek", "time", Nodes.USE, MtvCommand::seek));
         root.then(argScreenCommand("speed", Commands.argument("speed",
                 FloatArgumentType.floatArg(Protocol.MIN_SPEED, Protocol.MAX_SPEED)).suggests((c, b) ->
@@ -168,7 +176,7 @@ public final class MtvCommand {
                 }));
 
         root.then(enumCommand("mode", PlaybackMode.class, (ctx, s, a, screen, v) ->
-                result(s, core().engine().setMode(a, screen, v), "cmd.mode", Messages.text("value", lower(v)))));
+                result(s, core().engine().setMode(a, screen, v, -1), "cmd.mode", Messages.text("value", lower(v)))));
         root.then(enumCommand("loop", LoopMode.class, (ctx, s, a, screen, v) ->
                 result(s, core().screens().setLoop(a, screen, v), "cmd.loop", Messages.text("value", lower(v)))));
         root.then(toggleCommand("shuffle", (s, a, screen, v) -> result(s,
@@ -613,7 +621,8 @@ public final class MtvCommand {
             }
         }
         String world = ServerRuntime.worldKey(level);
-        ScreenService.CreateResult result = core().screens().create(actor, name, world, box, facing);
+        int rotation = FacingResolver.defaultRotation(facing, player.getYRot());
+        ScreenService.CreateResult result = core().screens().create(actor, name, world, box, facing, rotation);
         if (!result.result().success()) {
             player.sendSystemMessage(msg().reason(result.result().reason(),
                     Messages.text("limit", core().screens().limitOf(actor))));
@@ -728,6 +737,7 @@ public final class MtvCommand {
                 Messages.text("autoplay", s.autoplay() ? "on" : "off"),
                 Messages.text("audio", lower(s.audioMode())),
                 Messages.text("radius", s.radius()), Messages.text("fit", lower(s.fit())),
+                Messages.text("rotation", s.rotation() * 90),
                 Messages.text("locked", s.locked() ? "yes" : "no"), Messages.text("trusted", s.trusted().size()),
                 Messages.text("queue", s.queue().size()), Messages.text("state", lower(p.state())),
                 Messages.text("speed", p.speed()),
@@ -802,6 +812,22 @@ public final class MtvCommand {
             return;
         }
         result(sender, shared.get(), successKey, placeholders);
+    }
+
+    /** {@code /mtv rotate <0|90|180|270>} (PROTOCOL.md §11.1). */
+    private static void rotate(CommandContext<CommandSourceStack> ctx, CommandSourceStack sender, Actor actor,
+                               Screen screen) {
+        int degrees = IntegerArgumentType.getInteger(ctx, "degrees");
+        if (degrees < 0 || degrees > 270 || degrees % 90 != 0) {
+            sender.sendSystemMessage(msg().get("cmd.invalid-choice", Messages.text("value", degrees),
+                    Messages.text("choices", "0, 90, 180, 270")));
+            return;
+        }
+        rotated(sender, screen, core().screens().setRotation(actor, screen, degrees / 90));
+    }
+
+    private static void rotated(CommandSourceStack sender, Screen screen, OpResult result) {
+        result(sender, result, "cmd.rotated", Messages.text("degrees", screen.rotation() * 90));
     }
 
     private static void seek(CommandContext<CommandSourceStack> ctx, CommandSourceStack sender, Actor actor,

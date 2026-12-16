@@ -183,7 +183,8 @@ All drawing goes through the Blaze3D abstraction (`com.mojang.blaze3d.systems.*`
 | M5 | HLS → YouTube → Twitch | ✅ (accepted) |
 | M6 | Menu UI, client settings, subtitles, spatial audio, quality/audio switching | ✅ (accepted) |
 | M7 | Limits, hw decoding, Sodium/Iris, leak test | ✅ |
-| M8 | README (ru), THIRD_PARTY_NOTICES, keep limits, d3d11va memory, final checks | ✅ (pending review) |
+| M8 | README (ru), THIRD_PARTY_NOTICES, keep limits, d3d11va memory, final checks | ✅ (1.0.0-beta.1) |
+| v2 | PROTOCOL v2 (§11: rotation, SET_MODE position, watched items leave the queue, restart state), disconnect audio, LIVE badge, selection message | ✅ (1.0.0-beta.2) |
 
 ## 7. Decisions and deviations log
 
@@ -255,6 +256,14 @@ All drawing goes through the Blaze3D abstraction (`com.mojang.blaze3d.systems.*`
 - M8, reports: `build/m7` → `docs/reports/m7` (CSV, charts and their scripts, screenshots as JPEG q82 26.8 → 2.9 MB, three logs with local paths removed; `.gitignore` keeps `docs/reports/**/*.log`).
 - M8, metadata: `fabric.mod.json` — `GPL-3.0-only`, `environment: *`, depends (fabricloader, fabric-api, minecraft, java ≥ 25, fabric-permissions-api-v0), suggests (sodium, iris, modmenu), empty contact links for the owner to fill.
 - M7, measurement tools: `M7Test` (`-Dminetv.m7=stress|worlds|screens|shots`, CSV per second in `<run dir>/minetv-m7/`), `EngineLeakNetworkTest`, `HardwareDecodingNetworkTest` (Twitch 1080p60 software vs d3d11va), dedicated server run `runServerCheck` with `-Xlog:class+load`.
+- v2, rotation (PROTOCOL §11.1): `ScreenGeometry` turns its frame (right/up axes) by the rotation, so fit (swapped aspect), overlays, subtitles and hit tests follow without knowing about it. Floor/ceiling rotation 0 = top to the north; a clockwise quarter turn moves the top onto the right axis (east for UP, west for DOWN); `FacingResolver.defaultRotation` points the top along the creator's yaw rounded to N/E/S/W (a test checks it against the geometry for every yaw and both facings). Saves without `rotation` (beta.1) load as 0.
+- v2, queue (§11.3) in `PlaybackEngine.retireCurrentLocked`: NONE removes the item, ALL moves it to the end, ONE keeps it in place — the same for autoplay, NEXT, JUMP_TO and the ERROR skip (ONE restarts at the end of the item; NEXT/JUMP_TO with ONE move on and keep it). The next item is the one that took the old place, wrapping to the start when items remain before it; the screen goes IDLE only when the queue is empty. Shuffle picks uniformly among the other items (the old "played" set is gone). Every move that changes the queue also sends `QueueState`.
+- v2, PREV: restarts the current item at 0 (a paused item stays paused); in LOCAL the server changes nothing and the mod restarts locally (menu, and `/mtv prev` sends `LOCAL_SEEK 0` to a mod player); on a live item it does nothing.
+- v2, SET_MODE: the menu sends its shown local position when leaving LOCAL (not for live items); the server clamps it to the known duration. `/mtv mode` sends -1 (start at 0).
+- v2, restart (§11.4): SHARED non-live → PAUSED at the saved position; BROADCAST → PLAYING at the saved position; live → PLAYING at the edge; LOCAL → PLAYING at 0.
+- v2, disconnect audio: Fabric fires `ClientPlayConnectionEvents.DISCONNECT` from `Connection.channelInactive` (Netty thread) or `handleDisconnection`; `Minecraft.disconnect()` calls `dropAllTasks()` before closing the listener. The beta.1 handler queued the cleanup with `client.execute`, so when Netty reported the closed channel before the client thread reached `dropAllTasks()`, the cleanup was discarded and the players kept decoding and playing in the title screen. Now the handler stops and deletes every MineTV OpenAL source at once on the calling thread (`OpenAlAudioOutput.closeAllNow`, synchronized per output, writes refused afterwards) and requests the release, which the next client tick performs; the tick also releases players whenever there is no level (safety net for any path). `CLIENT_STOPPING` does the same. `ScreenPlayers.closeAll()` is client-thread only (it used to re-queue itself with `execute`, which can be dropped the same way). Reproduction: M7Test `worlds` with `-Dminetv.m7.leave=race` (channel closed, 300 ms, then `disconnectFromWorld`) or `kick`.
+- v2, LIVE badge: no longer drawn on the screen (it also hid the subtitles of live streams, which are drawn only without an overlay); the menu title row and `/mtvclient debug` still show it.
+- v2, too-large selection: the client drew its own red line with the problem key above the hotbar in addition to the server's action-bar message; the client line is gone, the server's detailed message (`maximum <w>×<h>`) is the only one, as with the plugin.
 
 ## 8. Verification log
 
@@ -424,3 +433,14 @@ All drawing goes through the Blaze3D abstraction (`com.mojang.blaze3d.systems.*`
 - 200 screen create/delete cycles (`docs/reports/m8/charts/leak-200.svg`): native memory at cycles 20/100/200 — before 1350/1478/1602 MB, after 1305/1407/1432 MB; heap after GC 249–256 MB; threads, textures, OpenAL sources and direct buffers back to the idle values after every deletion. Vulkan, 100 cycles: flat (994–1025 MB).
 - `./gradlew test -Dminetv.test.network=true`: 263 = 260 passed + 3 skipped (two need `-Dminetv.test.media`, `HwMemoryProbeTest` needs `-Dminetv.test.hwmem`); one Twitch connect timeout passed on a rerun.
 - Clean tree (the 288 files `git ls-files --cached --others --exclude-standard` lists, copied to an empty folder): `./gradlew build` successful in 1 min 5 s, 263 tests (236 passed, 27 network tests skipped); the jar carries the 7 nested jars, the 7 FFmpeg DLLs, `LICENSE_minetv` and `THIRD_PARTY_NOTICES.md`. Client from that tree: FFmpeg 8.1.2 from the jar in 222 ms, 5 screen cycles with a picture. Dedicated server from that tree: `Done` in 0.87 s, 26 940 classes, 155 of MineTV, 0 of the client packages, Blaze3D or LWJGL OpenGL/OpenAL.
+
+### v2 (1.0.0-beta.2)
+- `./gradlew build`: 280 tests — 253 passed, 27 network tests skipped, 0 failed. New: codec (SET_MODE position bytes, SET_ROTATION byte, ScreenData rotation, version 2), geometry (turned frame, swapped size, fit with the turned aspect, default rotation for every yaw on UP/DOWN), storage (rotation round trip, beta.1 save without the key → 0), §11.2–§11.4 and rotation through the fake client (`ClarificationsTest`), the earlier protocol tests moved to the removal semantics.
+- Disconnect audio, M7Test `worlds`, 2 screens × 2 cycles, the title-screen rows (`docs/reports/beta2/data`):
+
+| exit path | handler | players | MineTV threads | OpenAL sources |
+|---|---|---|---|---|
+| `race` (channel closed, 300 ms, then disconnect) | beta.1 | 2 | 9–10 | 2 |
+| `race` | beta.2 | 0 | 1–2 (idle) | 0 |
+| `kick` (server disconnects the player) | beta.2 | 0 | 1–2 | 0 |
+| `quit` (save and quit) | beta.2 | 0 | 1–2 | 0 |

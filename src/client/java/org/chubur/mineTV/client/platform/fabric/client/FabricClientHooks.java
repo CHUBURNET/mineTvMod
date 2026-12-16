@@ -40,6 +40,7 @@ import org.chubur.mineTV.client.state.ClientScreen;
 import org.chubur.mineTV.protocol.data.ScreenData;
 import org.chubur.mineTV.protocol.packet.C2SPacket;
 import org.jspecify.annotations.Nullable;
+import org.chubur.mineTV.client.audio.OpenAlAudioOutput;
 import org.chubur.mineTV.client.debug.AutoTest;
 import org.chubur.mineTV.client.debug.DebugOverlay;
 import org.chubur.mineTV.client.debug.SyncTestClient;
@@ -70,6 +71,8 @@ public final class FabricClientHooks {
     private static final DebugOverlay DEBUG = new DebugOverlay(PLAYERS);
     /** set by {@code /mtvclient options}; opened on the next tick, after the chat screen has closed */
     private static volatile boolean openOptions;
+    /** set by DISCONNECT (any thread), handled by the next client tick */
+    private static volatile boolean releaseRequested;
 
     private FabricClientHooks() {
     }
@@ -124,16 +127,27 @@ public final class FabricClientHooks {
                 session.onChannelAvailable();
             }
         });
+        // Any disconnect (leaving a server or a world, kick, lost connection): silence at once on the calling
+        // thread, release the players on the next client tick. Not through client.execute(): the event may come
+        // on the network thread, and Minecraft.disconnect() drops every queued task (dropAllTasks), so a queued
+        // cleanup could be lost and the audio threads would keep playing in the title screen.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             MineTVClient.setSession(null);
-            client.execute(() -> { // the event comes on the network thread
-                PLAYERS.closeAll();
-                ACTIVITY.reset();
-            });
+            int silenced = OpenAlAudioOutput.closeAllNow();
+            releaseRequested = true;
+            org.slf4j.LoggerFactory.getLogger("MineTV/client").info(
+                    "Disconnected: {} audio source(s) stopped, players are released on the next tick", silenced);
         });
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> PLAYERS.closeAll());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            OpenAlAudioOutput.closeAllNow();
+            releasePlayers();
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            // Also the safety net for any exit path without a DISCONNECT event: no world, no players.
+            if (releaseRequested || client.level == null && !PLAYERS.isEmpty()) {
+                releasePlayers();
+            }
             if (openOptions && client.gui.screen() == null) {
                 openOptions = false;
                 client.gui.setScreen(new MineTvOptionsScreen(null));
@@ -197,6 +211,17 @@ public final class FabricClientHooks {
             }
         }
         return null;
+    }
+
+    /** Releases every player and its GPU texture. Client thread only. */
+    private static void releasePlayers() {
+        if (!Minecraft.getInstance().isSameThread()) {
+            releaseRequested = true; // the audio is already stopped; the next client tick releases the rest
+            return;
+        }
+        releaseRequested = false;
+        PLAYERS.closeAll();
+        ACTIVITY.reset();
     }
 
     private static void updatePlayers(Minecraft client, ClientSession session) {

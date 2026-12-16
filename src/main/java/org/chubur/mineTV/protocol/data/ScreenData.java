@@ -32,6 +32,7 @@ import org.chubur.mineTV.protocol.type.PlaybackMode;
  * @param audioMode   audio mode
  * @param radius      audio radius in blocks
  * @param fit         fit mode
+ * @param rotation    v2: quarter turns clockwise seen from the facing side, 0..3 (§11.1)
  * @param permissions permission bitmask of the receiving player
  * @param playback    timeline anchor
  */
@@ -39,7 +40,7 @@ public record ScreenData(UUID screenId, String name, UUID owner, String ownerNam
                          int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
                          Facing facing, boolean locked, PlaybackMode mode, LoopMode loop,
                          boolean shuffle, boolean autoplay, AudioMode audioMode, float radius,
-                         FitMode fit, int permissions, PlaybackState playback) {
+                         FitMode fit, int rotation, int permissions, PlaybackState playback) {
 
     /** Encodes this screen. */
     public void write(PacketBuffer buf) {
@@ -59,6 +60,7 @@ public record ScreenData(UUID screenId, String name, UUID owner, String ownerNam
                 .writeEnum(audioMode)
                 .writeFloat(radius)
                 .writeEnum(fit)
+                .writeByte(rotation)
                 .writeInt(permissions);
         playback.write(buf);
     }
@@ -70,6 +72,6 @@ public record ScreenData(UUID screenId, String name, UUID owner, String ownerNam
                 buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(),
                 buf.readEnum(Facing.class), buf.readBool(), buf.readEnum(PlaybackMode.class),
                 buf.readEnum(LoopMode.class), buf.readBool(), buf.readBool(), buf.readEnum(AudioMode.class),
-                buf.readFloat(), buf.readEnum(FitMode.class), buf.readInt(), PlaybackState.read(buf));
+                buf.readFloat(), buf.readEnum(FitMode.class), buf.readByte(), buf.readInt(), PlaybackState.read(buf));
     }
 }

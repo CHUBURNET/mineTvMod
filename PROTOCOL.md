@@ -1,4 +1,4 @@
-# MineTV Network Protocol — v1 (binding contract)
+# MineTV Network Protocol — v2 (binding contract)
 
 This file is shared verbatim between two independent codebases:
 
@@ -45,7 +45,7 @@ Both projects must contain unit tests that encode/decode every packet and check 
 - `FitMode`: `LETTERBOX`, `STRETCH`, `CROP`
 - `SourceType`: `UNKNOWN`, `YOUTUBE`, `TWITCH_LIVE`, `TWITCH_VOD`, `TWITCH_CLIP`, `HLS`, `DIRECT`
 - `Facing`: `DOWN`, `UP`, `NORTH`, `SOUTH`, `WEST`, `EAST` (same order as Minecraft `Direction`)
-- `ControlAction`: `PLAY`, `PAUSE`, `SEEK`, `NEXT`, `PREV`, `JUMP_TO`, `SET_SPEED`, `SET_MODE`, `SET_LOOP`, `SET_SHUFFLE`, `SET_AUDIO_MODE`, `SET_RADIUS`, `SET_LOCKED`, `FLIP`, `SET_NAME`, `SET_FIT`, `SET_AUTOPLAY`
+- `ControlAction`: `PLAY`, `PAUSE`, `SEEK`, `NEXT`, `PREV`, `JUMP_TO`, `SET_SPEED`, `SET_MODE`, `SET_LOOP`, `SET_SHUFFLE`, `SET_AUDIO_MODE`, `SET_RADIUS`, `SET_LOCKED`, `FLIP`, `SET_NAME`, `SET_FIT`, `SET_AUTOPLAY`, `SET_ROTATION` (v2)
 - `QueueOp`: `ADD`, `REMOVE`, `MOVE`, `CLEAR`, `REPLACE_ALL`
 - `ReportEvent`: `ENDED`, `ERROR`, `METADATA`
 - `ClientSettingKey`: `VOLUME`, `QUALITY`, `SUBTITLES`, `AUDIO_TRACK`, `LOCAL_PLAY`, `LOCAL_PAUSE`, `LOCAL_SEEK`, `LOCAL_SPEED`
@@ -100,6 +100,7 @@ ScreenData {
   Enum   AudioMode audioMode
   Float  radius               // audio radius in blocks
   Enum   FitMode fit
+  Byte   rotation             // v2: 0..3 quarter turns clockwise, seen from the facing side; 0 = picture top points up (vertical) / see §11.1 (horizontal)
   Int    permissions          // bitmask for the RECEIVING player
   PlaybackState playback
 }
@@ -122,10 +123,10 @@ The server re-anchors (new anchor = current computed position, new revision) on 
 
 | Id | Name | Fields |
 |---|---|---|
-| 0x00 | `Hello` | `VarInt protocolVersion` (=1), `String(32) modVersion`, `Int capabilities` (bit0 = can decode video, bit1 = YouTube resolver, bit2 = Twitch resolver) |
+| 0x00 | `Hello` | `VarInt protocolVersion` (=2), `String(32) modVersion`, `Int capabilities` (bit0 = can decode video, bit1 = YouTube resolver, bit2 = Twitch resolver) |
 | 0x01 | `ClockPing` | `Long clientMonotonicNanos` |
 | 0x02 | `OpenMenuRequest` | `UUID screenId` |
-| 0x03 | `Control` | `UUID screenId`, `Enum ControlAction action`, then the action argument: `SEEK` → `Long positionMs`; `JUMP_TO` → `VarInt index`; `SET_SPEED`/`SET_RADIUS` → `Float`; `SET_MODE`/`SET_LOOP`/`SET_AUDIO_MODE`/`SET_FIT` → `Enum`; `SET_SHUFFLE`/`SET_LOCKED`/`SET_AUTOPLAY` → `Bool`; `SET_NAME` → `String(64)`; `PLAY`/`PAUSE`/`NEXT`/`PREV`/`FLIP` → nothing |
+| 0x03 | `Control` | `UUID screenId`, `Enum ControlAction action`, then the action argument: `SEEK` → `Long positionMs`; `JUMP_TO` → `VarInt index`; `SET_SPEED`/`SET_RADIUS` → `Float`; `SET_MODE` → `Enum PlaybackMode`, `Long positionMs` (v2, see §11.2; -1 = none); `SET_LOOP`/`SET_AUDIO_MODE`/`SET_FIT` → `Enum`; `SET_ROTATION` → `Byte` (0..3); `SET_SHUFFLE`/`SET_LOCKED`/`SET_AUTOPLAY` → `Bool`; `SET_NAME` → `String(64)`; `PLAY`/`PAUSE`/`NEXT`/`PREV`/`FLIP` → nothing |
 | 0x04 | `QueueEdit` | `UUID screenId`, `Enum QueueOp op`, then: `ADD` → `VarInt insertIndex` (-1 = end), `List<QueueItem> items` (client fills in title/duration/sourceType it resolved; `itemId` and `addedBy` are ignored and assigned by the server); `REMOVE` → `UUID itemId`; `MOVE` → `UUID itemId`, `VarInt newIndex`; `CLEAR` → nothing; `REPLACE_ALL` → same as `ADD` (clears first, then starts playing index 0). Large playlists are sent as several `ADD` packets |
 | 0x05 | `Report` | `UUID screenId`, `UUID itemId`, `Enum ReportEvent event`, then: `ENDED` → nothing; `ERROR` → `String(256) message`; `METADATA` → `String(256) title`, `Long durationMs`, `Enum SourceType` |
 
@@ -187,7 +188,7 @@ The server re-anchors (new anchor = current computed position, new revision) on 
 
 ## 10. Clarifications (v1, binding)
 
-This section does not change the wire format; the protocol version stays 1. It fixes values and behaviour that §1–§9 left open. Both sides MUST follow it.
+This section does not change the wire format by itself; §11 lists the v2 changes. It fixes values and behaviour that §1–§9 left open. Both sides MUST follow it.
 
 ### 10.1 Translation keys
 
@@ -245,13 +246,47 @@ Adding a key means appending a row here in both projects. A client that receives
 
 ### 10.3 Behaviour rules
 
-- **End of the queue with `LoopMode.NONE`:** the screen becomes `IDLE` with no current item (`itemId` absent, `queueIndex = -1`).
-- **`PREV`:** restarts the current item when it has played for more than 3 s (SHARED/BROADCAST, not live); otherwise goes to the previous item. In LOCAL mode it always goes to the previous item.
+- **End of the queue with `LoopMode.NONE`:** see §11.3.
+- **`PREV`:** replaced in v2 by §11.3.
 - **`ADD` to a screen with nothing playing:** starts the first added item when `autoplay` is on. `REPLACE_ALL` always starts index 0.
 - **Switching to BROADCAST:** resumes a paused timeline and resets the speed to 1.0, because nobody can change them afterwards.
-- **Switching LOCAL → SHARED/BROADCAST:** the server has no per-player positions, so the current item restarts at position 0 in state PLAYING (re-anchored, new revision).
+- **Switching LOCAL → SHARED/BROADCAST:** replaced in v2 by §11.2.
 - **Switching SHARED/BROADCAST → LOCAL:** the server sends `Playback` with `anchorPositionMs` = the current timeline position. When a LOCAL client receives a `Playback` whose `itemId` equals the item it is already playing, it keeps its own position. When it starts an item (a new `itemId`, or the first load), it starts at `anchorPositionMs`. For item changes inside LOCAL mode, the server always sends `anchorPositionMs = 0`.
 - **ENDED plausibility in SHARED/BROADCAST:**
   - known duration: the report is accepted when the server timeline is within 5 s of the end;
   - unknown duration, or a live stream: the first ENDED for the current item is accepted, as long as it arrives at least 1 s after the item started.
 - **ERROR skip:** if skipping would land on the same item again (single-item queue, or `LoopMode.ONE`), the screen stops (`ERROR` state, item kept) instead of retrying forever.
+
+## 11. Changes in v2
+
+v2 is not wire-compatible with v1: a v1 client gets the "outdated mod" message (§6.4) and the other way round. Everything not listed here is unchanged.
+
+### 11.1 Screen rotation
+
+- `ScreenData.rotation` (`Byte`, 0..3) turns the picture in quarter turns clockwise, as seen by a viewer looking at the `facing` side. Values outside 0..3 are rejected with `minetv.denied.invalid_value`.
+- With rotation 1 or 3 the picture's width runs along the screen's height, so the fit mode works with the swapped aspect ratio.
+- Default at creation: vertical screens get 0 (picture top = up). Horizontal screens get the rotation for which the picture's top edge points away from the creator, along the horizontal direction the creator was looking (yaw rounded to the nearest of N/E/S/W), so the creator reads it upright from where they stood.
+- `SET_ROTATION` needs `CAN_EDIT_SETTINGS`. Command: `/mtv rotate [0|90|180|270]`; without an argument it turns 90° clockwise. A change sends `ScreenFull`.
+- `FLIP` keeps the rotation value; the picture is still seen upright from the new side for vertical screens.
+
+### 11.2 Switching from LOCAL keeps the position
+
+- `SET_MODE` carries `Long positionMs`. A mod client that switches a screen out of LOCAL sends its own local position of the current item; in any other case it sends -1.
+- Switching LOCAL → SHARED/BROADCAST: if `positionMs >= 0` and the item is not live, the server re-anchors the current item at `positionMs` (clamped to [0, duration] when the duration is known) in state PLAYING, new revision. With -1 (console, a command, a player without the mod), it starts at 0 as before.
+- Other switches ignore `positionMs`.
+
+### 11.3 Watched items leave the queue
+
+- When the screen moves forward from the current item (autoplay at its end, `NEXT`, `JUMP_TO`, ERROR skip), that item is **removed** from the queue, and the next one plays.
+- `LoopMode.ALL`: the item is moved to the end of the queue instead of being removed, so the queue goes round. With `shuffle`, the next item is picked at random among the others.
+- `LoopMode.ONE`: the item restarts and stays.
+- `JUMP_TO` removes only the item that was playing; the items before the target stay.
+- `PREV`: there is no history, so it always restarts the current item at 0 (SHARED/BROADCAST, not live) or locally (LOCAL). This replaces the `PREV` rule of §10.3.
+- End of the queue with `LoopMode.NONE`: the last item is removed and the screen becomes `IDLE` with an empty queue (`itemId` absent, `queueIndex = -1`).
+- In LOCAL mode the same happens when the item switches for everyone (§8).
+
+### 11.4 After a server restart
+
+- SHARED screens with a non-live item come back **PAUSED** at the saved position.
+- BROADCAST screens and live items come back PLAYING (nobody could unpause a broadcast; live has no position).
+- LOCAL screens keep their current item; clients start it at 0.

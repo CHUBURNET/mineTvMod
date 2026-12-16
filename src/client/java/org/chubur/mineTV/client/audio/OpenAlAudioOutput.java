@@ -37,9 +37,28 @@ public final class OpenAlAudioOutput implements AudioOutput {
     /** sources generated and not yet deleted (debug / M7 leak measurements) */
     private static final java.util.concurrent.atomic.AtomicInteger LIVE = new java.util.concurrent.atomic.AtomicInteger();
 
+    /** outputs not closed yet, for {@link #closeAllNow()} */
+    private static final java.util.Set<OpenAlAudioOutput> OPEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     /** @return OpenAL sources currently held by MineTV */
     public static int liveSources() {
         return LIVE.get();
+    }
+
+    /**
+     * Stops and deletes every MineTV source at once, from any thread (disconnect, game exit). The players
+     * that wrote to them are released later on the client thread; until then their writes are refused, so
+     * nothing can be heard after this returns.
+     *
+     * @return how many outputs were closed
+     */
+    public static int closeAllNow() {
+        int n = 0;
+        for (OpenAlAudioOutput out : OPEN) {
+            out.close();
+            n++;
+        }
+        return n;
     }
     private static final long GAIN_RAMP_NANOS = 50_000_000L;
 
@@ -120,6 +139,7 @@ public final class OpenAlAudioOutput implements AudioOutput {
         spatialExt = caps.AL_SOFT_source_spatialize;
         source = src;
         LIVE.incrementAndGet();
+        OPEN.add(this);
         applySpatial();
         buffers = bufs;
         freeBuffers.clear();
@@ -389,6 +409,7 @@ public final class OpenAlAudioOutput implements AudioOutput {
             return;
         }
         closed = true;
+        OPEN.remove(this);
         if (source != 0 && ALC10.alcGetCurrentContext() == context) {
             AL10.alSourceStop(source);
             AL10.alSourcei(source, AL10.AL_BUFFER, 0);

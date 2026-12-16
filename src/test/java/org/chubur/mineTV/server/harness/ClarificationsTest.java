@@ -24,7 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.Test;
 
-/** Behaviour fixed by PROTOCOL.md §10 (Clarifications), driven through the fake client. */
+/** Behaviour fixed by PROTOCOL.md §10 (Clarifications) and §11 (v2), driven through the fake client. */
 class ClarificationsTest {
 
     private static final UUID NIL = new UUID(0, 0);
@@ -116,30 +116,75 @@ class ClarificationsTest {
         assertTrue(owner.all(S2CPacket.Denied.class).isEmpty(), "PLAY is not refused on live");
     }
 
-    // ---------------------------------------------------------------- §10.3 mode switching
+    // ---------------------------------------------------------------- §11.2 mode switching
+
+    private static List<String> urls(Screen s) {
+        return s.queue().stream().map(QueueItem::url).toList();
+    }
 
     @ParameterizedTest
     @EnumSource(value = PlaybackMode.class, names = {"SHARED", "BROADCAST"})
-    void leavingLocalRestartsCurrentItemAtZero(PlaybackMode target) {
+    void leavingLocalWithoutPositionStartsAtZero(PlaybackMode target) {
         FakeServer server = new FakeServer();
         FakeClient owner = server.joinModded("Owner", 0, 64, 0);
         Screen s = server.createWall(owner);
         mode(owner, s, PlaybackMode.LOCAL);
         owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(600_000, "https://a.com/1", "https://a.com/2")));
-        owner.send(C2SPacket.Control.jumpTo(s.id(), 1));
         server.advance(40_000);
         PlaybackState before = s.playback();
         owner.clear();
 
-        mode(owner, s, target);
+        mode(owner, s, target); // -1: console, command or a player without the mod
         PlaybackState p = lastPlayback(owner);
         assertEquals(before.itemId(), p.itemId(), "same item");
-        assertEquals(1, p.queueIndex());
+        assertEquals(0, p.queueIndex());
         assertEquals(PlayState.PLAYING, p.state());
         assertEquals(0, p.anchorPositionMs());
         assertEquals(server.now(), p.anchorServerTimeMs());
         assertTrue(p.revision() > before.revision(), "new revision");
         assertEquals(0, owner.last(S2CPacket.ScreenFull.class).screen().playback().anchorPositionMs());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PlaybackMode.class, names = {"SHARED", "BROADCAST"})
+    void leavingLocalContinuesAtTheSendersPosition(PlaybackMode target) {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        mode(owner, s, PlaybackMode.LOCAL);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(600_000, "https://a.com/1")));
+        long rev = s.playback().revision();
+        owner.clear();
+
+        owner.send(C2SPacket.Control.setMode(s.id(), target, 123_456));
+        PlaybackState p = lastPlayback(owner);
+        assertEquals(PlayState.PLAYING, p.state());
+        assertEquals(123_456, p.anchorPositionMs());
+        assertEquals(server.now(), p.anchorServerTimeMs());
+        assertTrue(p.revision() > rev);
+
+        // clamped to the known duration
+        mode(owner, s, PlaybackMode.LOCAL);
+        owner.send(C2SPacket.Control.setMode(s.id(), target, 900_000));
+        assertEquals(600_000, lastPlayback(owner).anchorPositionMs());
+    }
+
+    @Test
+    void leavingLocalIgnoresThePositionOfALiveItemAndOtherSwitchesIgnoreIt() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        mode(owner, s, PlaybackMode.LOCAL);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1, liveItem(false)));
+        owner.send(C2SPacket.Control.setMode(s.id(), PlaybackMode.SHARED, 50_000));
+        assertEquals(0, lastPlayback(owner).anchorPositionMs(), "live has no position");
+
+        Screen other = server.createScreen(owner, org.chubur.mineTV.server.screen.Cuboid.of(10, 64, 10, 11, 65, 10),
+                org.chubur.mineTV.protocol.type.Facing.NORTH);
+        owner.send(C2SPacket.QueueEdit.add(other.id(), -1, items(600_000, "https://a.com/1")));
+        server.advance(5_000);
+        owner.send(C2SPacket.Control.setMode(other.id(), PlaybackMode.BROADCAST, 77_000));
+        assertEquals(5_000, other.positionAt(server.now()), "SHARED -> BROADCAST keeps the timeline");
     }
 
     @Test
@@ -148,7 +193,7 @@ class ClarificationsTest {
         FakeClient owner = server.joinModded("Owner", 0, 64, 0);
         Screen s = server.createWall(owner);
         owner.send(C2SPacket.QueueEdit.add(s.id(), -1,
-                items(600_000, "https://a.com/1", "https://a.com/2", "https://a.com/3")));
+                items(600_000, "https://a.com/1", "https://a.com/2", "https://a.com/3", "https://a.com/4")));
         server.advance(25_000);
         owner.clear();
 
@@ -159,48 +204,186 @@ class ClarificationsTest {
 
         server.advance(10_000);
         owner.send(C2SPacket.Control.simple(s.id(), ControlAction.NEXT));
-        assertEquals(1, lastPlayback(owner).queueIndex());
+        assertEquals(List.of("https://a.com/2", "https://a.com/3", "https://a.com/4"), urls(s), "NEXT removes");
+        assertEquals(0, lastPlayback(owner).queueIndex());
         assertEquals(0, lastPlayback(owner).anchorPositionMs(), "NEXT inside LOCAL");
 
         server.advance(10_000);
-        owner.send(C2SPacket.Control.jumpTo(s.id(), 2));
+        owner.send(C2SPacket.Control.jumpTo(s.id(), 1));
+        assertEquals(List.of("https://a.com/3", "https://a.com/4"), urls(s), "JUMP_TO removes the playing item");
         assertEquals(0, lastPlayback(owner).anchorPositionMs(), "JUMP_TO inside LOCAL");
 
         server.advance(10_000);
+        long rev = s.playback().revision();
         owner.send(C2SPacket.Control.simple(s.id(), ControlAction.PREV));
-        assertEquals(1, lastPlayback(owner).queueIndex());
-        assertEquals(0, lastPlayback(owner).anchorPositionMs(), "PREV inside LOCAL");
+        assertEquals(rev, s.playback().revision(), "PREV in LOCAL is the client's own restart");
 
         server.advance(10_000);
         owner.send(C2SPacket.Report.ended(s.id(), s.currentItem()));
-        assertEquals(2, lastPlayback(owner).queueIndex());
+        assertEquals(List.of("https://a.com/4"), urls(s));
+        assertEquals(0, lastPlayback(owner).queueIndex());
         assertEquals(0, lastPlayback(owner).anchorPositionMs(), "owner ENDED inside LOCAL");
     }
 
-    // ---------------------------------------------------------------- §10.3 PREV
+    // ---------------------------------------------------------------- §11.3 PREV and the queue
 
     @Test
-    void prevInLocalAlwaysGoesToPreviousItem() {
+    void prevRestartsTheCurrentItem() {
         FakeServer server = new FakeServer();
         FakeClient owner = server.joinModded("Owner", 0, 64, 0);
         Screen s = server.createWall(owner);
         owner.send(C2SPacket.QueueEdit.add(s.id(), -1,
                 items(600_000, "https://a.com/1", "https://a.com/2", "https://a.com/3")));
         owner.send(C2SPacket.Control.jumpTo(s.id(), 2));
+        UUID third = s.currentItem();
 
-        // Contrast: SHARED restarts the item after more than 3 s.
         server.advance(30_000);
         owner.send(C2SPacket.Control.simple(s.id(), ControlAction.PREV));
-        assertEquals(2, s.queueIndex(), "SHARED: restart");
+        assertEquals(third, s.currentItem(), "restart, not the previous item");
         assertEquals(0, lastPlayback(owner).anchorPositionMs());
+        assertEquals(PlayState.PLAYING, lastPlayback(owner).state());
 
-        mode(owner, s, PlaybackMode.LOCAL);
-        server.advance(30_000);
-        owner.send(C2SPacket.Control.simple(s.id(), ControlAction.PREV));
-        assertEquals(1, s.queueIndex(), "LOCAL: previous item even after 30 s");
         server.advance(1_000);
+        owner.send(C2SPacket.Control.simple(s.id(), ControlAction.PAUSE));
         owner.send(C2SPacket.Control.simple(s.id(), ControlAction.PREV));
-        assertEquals(0, s.queueIndex(), "LOCAL: previous item within 3 s");
+        assertEquals(third, s.currentItem(), "also within 3 s");
+        assertEquals(0, lastPlayback(owner).anchorPositionMs());
+        assertEquals(PlayState.PAUSED, lastPlayback(owner).state(), "a paused item stays paused");
+        assertEquals(List.of("https://a.com/2", "https://a.com/3"), urls(s), "PREV keeps the queue");
+    }
+
+    @Test
+    void autoplayRemovesTheWatchedItemAndTheEndLeavesAnEmptyIdleScreen() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(10_000, "https://a.com/1", "https://a.com/2")));
+        owner.clear();
+        server.advance(10_000);
+        server.tick();
+        assertEquals(List.of("https://a.com/2"), urls(s));
+        assertEquals(1, owner.last(S2CPacket.QueueState.class).items().size(), "QueueState re-sent");
+        assertEquals(0, lastPlayback(owner).queueIndex());
+
+        server.advance(10_000);
+        server.tick();
+        PlaybackState p = lastPlayback(owner);
+        assertEquals(PlayState.IDLE, p.state());
+        assertNull(p.itemId());
+        assertEquals(-1, p.queueIndex());
+        assertTrue(s.queue().isEmpty(), "the last item is removed too");
+    }
+
+    @Test
+    void loopAllMovesTheItemToTheEndAndLoopOneKeepsIt() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        server.core().screens().setLoop(Actor.CONSOLE, s, LoopMode.ALL);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1,
+                items(10_000, "https://a.com/1", "https://a.com/2", "https://a.com/3")));
+        server.advance(10_000);
+        server.tick();
+        assertEquals(List.of("https://a.com/2", "https://a.com/3", "https://a.com/1"), urls(s));
+        assertEquals("https://a.com/2", s.currentQueueItem().url());
+        owner.send(C2SPacket.Control.jumpTo(s.id(), 2));
+        assertEquals(List.of("https://a.com/3", "https://a.com/1", "https://a.com/2"), urls(s));
+        assertEquals("https://a.com/1", s.currentQueueItem().url());
+        assertEquals(1, s.queueIndex());
+
+        server.core().screens().setLoop(Actor.CONSOLE, s, LoopMode.ONE);
+        UUID current = s.currentItem();
+        server.advance(10_000);
+        server.tick();
+        assertEquals(current, s.currentItem(), "ONE restarts");
+        assertEquals(3, s.queue().size(), "and keeps the item");
+    }
+
+    @Test
+    void shufflePicksAmongTheOthers() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        server.core().screens().setLoop(Actor.CONSOLE, s, LoopMode.ALL);
+        server.core().screens().setShuffle(Actor.CONSOLE, s, true);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1,
+                items(10_000, "https://a.com/1", "https://a.com/2", "https://a.com/3")));
+        for (int i = 0; i < 12; i++) {
+            UUID before = s.currentItem();
+            // the engine directly: the per-player Control rate limit runs on real time
+            assertTrue(server.core().engine().next(Actor.CONSOLE, s).success());
+            assertNotEquals(before, s.currentItem(), "never the same item again");
+            assertEquals(3, s.queue().size(), "ALL keeps every item");
+        }
+    }
+
+    // ---------------------------------------------------------------- §11.4 restart
+
+    @Test
+    void afterRestartSharedIsPausedAtTheSavedPosition() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        server.limit(owner.uuid(), 10);
+        Screen shared = server.createWall(owner);
+        owner.send(C2SPacket.QueueEdit.add(shared.id(), -1, items(600_000, "https://a.com/1")));
+        Screen broadcast = server.createScreen(owner,
+                org.chubur.mineTV.server.screen.Cuboid.of(10, 64, 10, 11, 65, 10),
+                org.chubur.mineTV.protocol.type.Facing.NORTH);
+        owner.send(C2SPacket.QueueEdit.add(broadcast.id(), -1, items(600_000, "https://a.com/1")));
+        mode(owner, broadcast, PlaybackMode.BROADCAST);
+        Screen local = server.createScreen(owner, org.chubur.mineTV.server.screen.Cuboid.of(20, 64, 10, 21, 65, 10),
+                org.chubur.mineTV.protocol.type.Facing.NORTH);
+        owner.send(C2SPacket.QueueEdit.add(local.id(), -1, items(600_000, "https://a.com/1")));
+        mode(owner, local, PlaybackMode.LOCAL);
+        Screen live = server.createScreen(owner, org.chubur.mineTV.server.screen.Cuboid.of(30, 64, 10, 31, 65, 10),
+                org.chubur.mineTV.protocol.type.Facing.NORTH);
+        owner.send(C2SPacket.QueueEdit.add(live.id(), -1, liveItem(false)));
+
+        server.advance(40_000);
+        long savedAt = server.now();
+        server.advance(120_000); // downtime
+        for (Screen sc : List.of(shared, broadcast, local, live)) {
+            server.core().engine().resumeAfterRestart(sc, savedAt);
+        }
+        assertEquals(PlayState.PAUSED, shared.state());
+        assertEquals(40_000, shared.positionAt(server.now()));
+        assertEquals(PlayState.PLAYING, broadcast.state());
+        assertEquals(40_000, broadcast.positionAt(server.now()));
+        assertEquals(PlayState.PLAYING, local.state());
+        assertEquals(0, local.positionAt(server.now()));
+        assertEquals("https://a.com/1", local.currentQueueItem().url(), "LOCAL keeps its item");
+        assertEquals(PlayState.PLAYING, live.state());
+    }
+
+    // ---------------------------------------------------------------- §11.1 rotation
+
+    @Test
+    void rotationNeedsEditSettingsIsCheckedAndSurvivesFlip() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        FakeClient guest = server.joinModded("Guest", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        assertEquals(0, s.rotation());
+        owner.clear();
+        owner.send(C2SPacket.Control.rotation(s.id(), 3));
+        assertEquals(3, s.rotation());
+        assertEquals(3, owner.last(S2CPacket.ScreenFull.class).screen().rotation(), "a change sends ScreenFull");
+
+        owner.send(C2SPacket.Control.rotation(s.id(), 4));
+        assertEquals(ReasonKeys.INVALID_VALUE, owner.last(S2CPacket.Denied.class).reasonTranslationKey());
+        owner.send(C2SPacket.Control.rotation(s.id(), -1));
+        assertEquals(ReasonKeys.INVALID_VALUE, owner.last(S2CPacket.Denied.class).reasonTranslationKey());
+        assertEquals(3, s.rotation());
+
+        owner.send(C2SPacket.Control.withBool(s.id(), ControlAction.SET_LOCKED, true));
+        guest.send(C2SPacket.Control.rotation(s.id(), 1));
+        assertEquals(3, s.rotation(), "guests cannot rotate a locked screen");
+        assertTrue(!guest.all(S2CPacket.Denied.class).isEmpty());
+
+        owner.send(C2SPacket.Control.simple(s.id(), ControlAction.FLIP));
+        assertEquals(3, s.rotation(), "FLIP keeps the rotation");
+        assertTrue(server.core().screens().rotateClockwise(Actor.CONSOLE, s).success());
+        assertEquals(0, s.rotation(), "/mtv rotate without an argument: 270 + 90 wraps to 0");
     }
 
     // ---------------------------------------------------------------- §10.3 ERROR skip
@@ -267,6 +450,7 @@ class ClarificationsTest {
         assertEquals(PlayState.IDLE, p.state(), "end of queue with LoopMode.NONE");
         assertNull(p.itemId());
         assertEquals(-1, p.queueIndex());
+        assertTrue(s.queue().isEmpty(), "the failed item leaves the queue (§11.3)");
     }
 
     @Test

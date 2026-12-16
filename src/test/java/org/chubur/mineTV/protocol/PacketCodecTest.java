@@ -125,7 +125,7 @@ class PacketCodecTest {
         assertEquals(List.of("DOWN", "UP", "NORTH", "SOUTH", "WEST", "EAST"), names(Facing.values()));
         assertEquals(List.of("PLAY", "PAUSE", "SEEK", "NEXT", "PREV", "JUMP_TO", "SET_SPEED", "SET_MODE", "SET_LOOP",
                 "SET_SHUFFLE", "SET_AUDIO_MODE", "SET_RADIUS", "SET_LOCKED", "FLIP", "SET_NAME", "SET_FIT",
-                "SET_AUTOPLAY"), names(ControlAction.values()));
+                "SET_AUTOPLAY", "SET_ROTATION"), names(ControlAction.values()));
         assertEquals(List.of("ADD", "REMOVE", "MOVE", "CLEAR", "REPLACE_ALL"),
                 names(org.chubur.mineTV.protocol.type.QueueOp.values()));
         assertEquals(List.of("ENDED", "ERROR", "METADATA"),
@@ -152,6 +152,29 @@ class PacketCodecTest {
     void clockPongExactBytes() {
         byte[] bytes = PacketCodec.encode(new S2CPacket.ClockPong(0x10, 0x20));
         assertArrayEquals(HEX.parseHex("01" + "0000000000000010" + "0000000000000020"), bytes);
+    }
+
+    @Test
+    void protocolVersionIsTwo() {
+        assertEquals(2, Protocol.VERSION);
+    }
+
+    @Test
+    void controlSetModeCarriesThePosition() {
+        // v2 (PROTOCOL.md §11.2): SET_MODE = Enum PlaybackMode, then Long positionMs
+        byte[] bytes = PacketCodec.encode(C2SPacket.Control.setMode(A, PlaybackMode.SHARED, 90_000));
+        assertArrayEquals(HEX.parseHex("03" + "0123456789abcdef0123456789abcdef" + "07" + "01"
+                + "0000000000015f90"), bytes);
+        byte[] none = PacketCodec.encode(C2SPacket.Control.withEnum(A, ControlAction.SET_MODE, PlaybackMode.LOCAL));
+        assertArrayEquals(HEX.parseHex("03" + "0123456789abcdef0123456789abcdef" + "07" + "00"
+                + "ffffffffffffffff"), none);
+    }
+
+    @Test
+    void controlSetRotationIsOneByte() {
+        byte[] bytes = PacketCodec.encode(C2SPacket.Control.rotation(A, 3));
+        assertArrayEquals(HEX.parseHex("03" + "0123456789abcdef0123456789abcdef" + "11" + "03"), bytes);
+        assertEquals(3, ((C2SPacket.Control) PacketCodec.decodeC2S(bytes)).rotation());
     }
 
     @Test
@@ -184,6 +207,8 @@ class PacketCodecTest {
                 C2SPacket.Control.jumpTo(A, 3),
                 C2SPacket.Control.withFloat(A, ControlAction.SET_SPEED, 1.5f),
                 C2SPacket.Control.withEnum(A, ControlAction.SET_MODE, PlaybackMode.BROADCAST),
+                C2SPacket.Control.setMode(A, PlaybackMode.SHARED, 123_456L),
+                C2SPacket.Control.rotation(A, 3),
                 C2SPacket.Control.withEnum(A, ControlAction.SET_LOOP, LoopMode.ALL),
                 C2SPacket.Control.withBool(A, ControlAction.SET_SHUFFLE, true),
                 C2SPacket.Control.withEnum(A, ControlAction.SET_AUDIO_MODE, AudioMode.SPATIAL),
@@ -213,7 +238,7 @@ class PacketCodecTest {
         PlaybackState playing = new PlaybackState(42, B, 0, PlayState.PLAYING, 1_700_000_000_000L, 12_345, 1.25f);
         ScreenData screen = new ScreenData(A, "Main", B, "Steve", "minecraft:overworld", -5, 60, 10, 4, 69, 10,
                 Facing.SOUTH, true, PlaybackMode.SHARED, LoopMode.ONE, true, false, AudioMode.SPATIAL, 24f,
-                FitMode.STRETCH, Bits.CAN_EDIT_QUEUE | Bits.CAN_LOCK, playing);
+                FitMode.STRETCH, 3, Bits.CAN_EDIT_QUEUE | Bits.CAN_LOCK, playing);
         QueueItem item = new QueueItem(A, "https://example.com/a.m3u8", SourceType.HLS, "", -1, B);
         return Stream.of(
                 new S2CPacket.HelloAck(1, 50, 50, 64f, 0b1111110, 200),

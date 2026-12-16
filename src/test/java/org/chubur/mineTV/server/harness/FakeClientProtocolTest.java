@@ -1,6 +1,7 @@
 package org.chubur.mineTV.server.harness;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -405,6 +406,11 @@ class FakeClientProtocolTest {
         assertEquals(ReasonKeys.LIVE, owner.last(S2CPacket.Denied.class).reasonTranslationKey());
     }
 
+    private static String currentUrl(Screen s) {
+        QueueItem item = s.currentQueueItem();
+        return item == null ? null : item.url();
+    }
+
     @Test
     void autoplayAdvancesAtKnownDuration() {
         FakeServer server = new FakeServer();
@@ -416,8 +422,9 @@ class FakeClientProtocolTest {
         assertEquals(0, s.queueIndex());
         server.advance(1_000);
         server.tick();
-        assertEquals(1, s.queueIndex());
-        assertEquals(1, owner.last(S2CPacket.Playback.class).state().queueIndex());
+        assertEquals("https://a.com/2", currentUrl(s), "the watched item left the queue (§11.3)");
+        assertEquals(1, s.queue().size());
+        assertEquals(0, owner.last(S2CPacket.Playback.class).state().queueIndex());
         // loop NONE: after the last item -> IDLE
         server.advance(10_000);
         server.tick();
@@ -446,7 +453,8 @@ class FakeClientProtocolTest {
     }
 
     @Test
-    void shufflePlaysEverythingBeforeRepeating() {
+    void shuffleNeverRepeatsTheItemThatJustEnded() {
+        // PROTOCOL.md §11.3: with shuffle the next item is picked at random among the others
         FakeServer server = new FakeServer();
         FakeClient owner = server.joinModded("Owner", 0, 64, 0);
         Screen s = server.createWall(owner);
@@ -456,15 +464,16 @@ class FakeClientProtocolTest {
                 "https://a.com/3", "https://a.com/4")));
         Set<UUID> seen = new HashSet<>();
         seen.add(s.currentItem());
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 8; i++) {
+            UUID before = s.currentItem();
             server.advance(1_000);
             server.tick();
-            assertTrue(seen.add(s.currentItem()), "no repeats before every item was played");
+            assertNotEquals(before, s.currentItem(), "another item");
+            assertEquals(4, s.queue().size(), "ALL keeps every item");
+            seen.add(s.currentItem());
         }
-        assertEquals(4, seen.size());
-        server.advance(1_000);
-        server.tick();
-        assertEquals(PlayState.PLAYING, s.state(), "played set resets with loop ALL");
+        assertEquals(PlayState.PLAYING, s.state());
+        assertTrue(seen.size() > 1);
     }
 
     @Test
@@ -479,11 +488,11 @@ class FakeClientProtocolTest {
         assertEquals(first, s.currentItem(), "50 s before the end is implausible");
         server.advance(46_000);
         owner.send(C2SPacket.Report.ended(s.id(), first));
-        assertEquals(1, s.queueIndex(), "within 5 s of the end");
+        assertEquals("https://a.com/2", currentUrl(s), "within 5 s of the end");
         // A stale report about the previous item is ignored.
         server.advance(2_000);
         owner.send(C2SPacket.Report.ended(s.id(), first));
-        assertEquals(1, s.queueIndex());
+        assertEquals("https://a.com/2", currentUrl(s));
     }
 
     @Test
@@ -494,7 +503,7 @@ class FakeClientProtocolTest {
         owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(-1, "https://a.com/1", "https://a.com/2")));
         server.advance(30_000);
         owner.send(C2SPacket.Report.ended(s.id(), s.currentItem()));
-        assertEquals(1, s.queueIndex());
+        assertEquals("https://a.com/2", currentUrl(s));
     }
 
     @Test
@@ -510,7 +519,9 @@ class FakeClientProtocolTest {
         assertEquals(0, s.queueIndex());
         server.advance(1_000);
         server.tick();
-        assertEquals(1, s.queueIndex());
+        assertEquals("https://a.com/2", currentUrl(s));
+        assertEquals(List.of("https://a.com/2"), s.queue().stream().map(QueueItem::url).toList(),
+                "the failed item left the queue");
         assertEquals(PlayState.PLAYING, s.state());
     }
 
@@ -575,8 +586,8 @@ class FakeClientProtocolTest {
         viewer.send(C2SPacket.Report.ended(s.id(), s.currentItem()));
         assertEquals(0, s.queueIndex(), "owner is watching: wait for the owner");
         owner.send(C2SPacket.Report.ended(s.id(), s.currentItem()));
-        assertEquals(1, s.queueIndex());
-        assertEquals(1, viewer.last(S2CPacket.Playback.class).state().queueIndex(), "everyone switches");
+        assertEquals("https://a.com/2", currentUrl(s));
+        assertEquals(s.currentItem(), viewer.last(S2CPacket.Playback.class).state().itemId(), "everyone switches");
     }
 
     @Test
@@ -592,7 +603,7 @@ class FakeClientProtocolTest {
         v1.send(C2SPacket.Report.ended(s.id(), s.currentItem()));
         assertEquals(0, s.queueIndex());
         v2.send(C2SPacket.Report.ended(s.id(), s.currentItem()));
-        assertEquals(1, s.queueIndex());
+        assertEquals("https://a.com/2", currentUrl(s));
     }
 
     @Test
@@ -607,8 +618,9 @@ class FakeClientProtocolTest {
             FakeClient v1 = server.joinModded("V1", 0, 64, 0);
             server.joinModded("V2", 0, 64, 0);
             v1.send(C2SPacket.Report.ended(s.id(), s.currentItem()));
-            int expected = fallback == LocalAutoplayFallback.FIRST_VIEWER_ENDED ? 1 : 0;
-            assertEquals(expected, s.queueIndex(), fallback.name());
+            String expected = fallback == LocalAutoplayFallback.FIRST_VIEWER_ENDED ? "https://a.com/2"
+                    : "https://a.com/1";
+            assertEquals(expected, currentUrl(s), fallback.name());
         }
     }
 
@@ -654,11 +666,11 @@ class FakeClientProtocolTest {
         server.createWall(owner);
         var actor = org.chubur.mineTV.server.core.Actor.player(owner.uuid(), owner.name());
         var res = server.core().screens().create(actor, null, FakeServer.WORLD,
-                org.chubur.mineTV.server.screen.Cuboid.of(100, 64, 0, 101, 64, 0), org.chubur.mineTV.protocol.type.Facing.UP);
+                org.chubur.mineTV.server.screen.Cuboid.of(100, 64, 0, 101, 64, 0), org.chubur.mineTV.protocol.type.Facing.UP, 0);
         assertEquals(ReasonKeys.SEL_LIMIT, res.result().reason());
         server.limit(owner.uuid(), 5);
         res = server.core().screens().create(actor, null, FakeServer.WORLD,
-                org.chubur.mineTV.server.screen.Cuboid.of(2, 65, 10, 2, 70, 10), org.chubur.mineTV.protocol.type.Facing.UP);
+                org.chubur.mineTV.server.screen.Cuboid.of(2, 65, 10, 2, 70, 10), org.chubur.mineTV.protocol.type.Facing.UP, 0);
         assertEquals(ReasonKeys.SEL_OVERLAP, res.result().reason());
     }
 

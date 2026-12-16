@@ -67,6 +67,7 @@ public final class ScreenJson {
         o.addProperty("audioMode", s.audioMode().name());
         o.addProperty("radius", s.radius());
         o.addProperty("fit", s.fit().name());
+        o.addProperty("rotation", s.rotation());
         JsonArray queue = new JsonArray();
         for (QueueItem q : s.queue()) {
             JsonObject item = new JsonObject();
@@ -133,6 +134,7 @@ public final class ScreenJson {
                 o.get("shuffle").getAsBoolean(), o.get("autoplay").getAsBoolean(),
                 enumOf(AudioMode.class, o.get("audioMode").getAsString()),
                 o.get("radius").getAsFloat(), enumOf(FitMode.class, o.get("fit").getAsString()),
+                o.has("rotation") ? Math.floorMod(o.get("rotation").getAsInt(), 4) : 0,
                 List.copyOf(queue), o.get("queueRevision").getAsLong(), playback);
         return new Stored(snap, pb.get("savedAt").getAsLong());
     }

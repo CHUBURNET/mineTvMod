@@ -115,6 +115,8 @@
   "minetv.menu.locked.off": "open",
   "minetv.menu.flip": "Flip side",
   "minetv.menu.flip.tooltip": "Show the picture on the other side of the screen",
+  "minetv.menu.rotation": "Rotation",
+  "minetv.menu.rotation.tooltip": "Turns the picture clockwise in 90° steps. Portrait videos fit better on a screen turned by 90° or 270°.",
   "minetv.menu.delete": "Delete screen",
   "minetv.menu.delete.title": "Delete the screen?",
   "minetv.menu.delete.message": "Screen \"%s\" and its queue will be deleted. The blocks stay in place.",

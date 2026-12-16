@@ -1,6 +1,5 @@
 package org.chubur.mineTV.client.player;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -1414,9 +1413,7 @@ public final class ScreenPlayers {
         if (p.bufferingSinceNanos != 0 && now - p.bufferingSinceNanos >= OVERLAY_DELAY_NANOS) {
             return List.of(Component.translatable("minetv.overlay.buffering"));
         }
-        if (p.live) {
-            return List.of(Component.translatable("minetv.overlay.live"));
-        }
+        // A live stream has no badge on the screen: its status is shown in the menu and in /mtvclient debug.
         return List.of();
     }
 
@@ -1582,15 +1579,20 @@ public final class ScreenPlayers {
         return out;
     }
 
+    /** @return whether no player is open */
+    public boolean isEmpty() {
+        return playbacks.isEmpty();
+    }
+
     /**
-     * Stops everything (disconnect, world change, exit). Any thread: Fabric's disconnect event comes on the
-     * network thread, where closing the GPU textures fails (TextureManager only logs it) and leaks them, so the
-     * work is moved to the client thread.
+     * Stops everything (disconnect, world change, exit). Client thread only: closing the GPU textures elsewhere
+     * fails (TextureManager only logs it) and leaks them. Callers on other threads must not queue this with
+     * {@code Minecraft.execute}: {@code Minecraft.disconnect()} drops queued tasks; the client hooks request it
+     * for the next client tick instead.
      */
     public void closeAll() {
-        if (!RenderSystem.isOnRenderThread()) {
-            Minecraft.getInstance().execute(this::closeAll);
-            return;
+        if (!Minecraft.getInstance().isSameThread()) {
+            throw new IllegalStateException("ScreenPlayers.closeAll() off the client thread");
         }
         for (Playback p : playbacks.values()) {
             release(p);

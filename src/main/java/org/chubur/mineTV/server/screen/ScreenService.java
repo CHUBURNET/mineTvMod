@@ -106,10 +106,12 @@ public final class ScreenService {
      * @param name   requested name or {@code null}
      * @param world  dimension key
      * @param bounds box
-     * @param facing facing
+     * @param facing   facing
+     * @param rotation initial picture rotation, 0..3 (see {@link FacingResolver#defaultRotation})
      * @return result and screen
      */
-    public CreateResult create(Actor owner, String name, String world, Cuboid bounds, Facing facing) {
+    public CreateResult create(Actor owner, String name, String world, Cuboid bounds, Facing facing,
+                               int rotation) {
         String finalName = name == null || name.isBlank() ? generateName() : name;
         if (!validName(finalName)) {
             return new CreateResult(OpResult.fail(ReasonKeys.INVALID_NAME), null);
@@ -124,6 +126,7 @@ public final class ScreenService {
                 ? owner.name().substring(0, Protocol.MAX_PLAYER_NAME) : owner.name();
         Screen screen = new Screen(UUID.randomUUID(), finalName, owner.uuid(), ownerName, world, bounds, facing,
                 config.get().defaultRadius());
+        screen.rotation(rotation);
         if (!registry.addIfFree(screen)) {
             return new CreateResult(OpResult.fail(ReasonKeys.SEL_OVERLAP), null);
         }
@@ -287,6 +290,37 @@ public final class ScreenService {
             return denied;
         }
         s.fit(fit);
+        metaChanged(s);
+        return OpResult.OK;
+    }
+
+    /**
+     * SET_ROTATION (PROTOCOL.md §11.1).
+     *
+     * @param quarterTurns clockwise quarter turns, 0..3; anything else is {@code invalid_value}
+     */
+    public OpResult setRotation(Actor a, Screen s, int quarterTurns) {
+        OpResult denied = require(s, a, Bits.CAN_EDIT_SETTINGS);
+        if (denied != null) {
+            return denied;
+        }
+        if (quarterTurns < 0 || quarterTurns > Protocol.MAX_ROTATION) {
+            return OpResult.fail(ReasonKeys.INVALID_VALUE);
+        }
+        s.rotation(quarterTurns);
+        metaChanged(s);
+        return OpResult.OK;
+    }
+
+    /** {@code /mtv rotate} without an argument: one quarter turn clockwise (PROTOCOL.md §11.1). */
+    public OpResult rotateClockwise(Actor a, Screen s) {
+        OpResult denied = require(s, a, Bits.CAN_EDIT_SETTINGS);
+        if (denied != null) {
+            return denied;
+        }
+        synchronized (s) {
+            s.rotation(s.rotation() + 1);
+        }
         metaChanged(s);
         return OpResult.OK;
     }

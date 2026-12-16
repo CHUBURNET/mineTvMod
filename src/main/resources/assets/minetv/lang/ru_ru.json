@@ -115,6 +115,8 @@
   "minetv.menu.locked.off": "открыт",
   "minetv.menu.flip": "Перевернуть сторону",
   "minetv.menu.flip.tooltip": "Показывать картинку на другой стороне экрана",
+  "minetv.menu.rotation": "Поворот",
+  "minetv.menu.rotation.tooltip": "Поворачивает изображение по часовой стрелке с шагом 90°. Вертикальные видео лучше смотрятся на экране, повёрнутом на 90° или 270°.",
   "minetv.menu.delete": "Удалить экран",
   "minetv.menu.delete.title": "Удалить экран?",
   "minetv.menu.delete.message": "Экран «%s» будет удалён вместе с очередью. Блоки останутся на месте.",

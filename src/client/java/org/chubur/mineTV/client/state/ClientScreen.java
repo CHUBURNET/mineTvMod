@@ -51,13 +51,13 @@ public final class ClientScreen {
     private static ScreenData withPlayback(ScreenData d, PlaybackState p) {
         return new ScreenData(d.screenId(), d.name(), d.owner(), d.ownerName(), d.dimension(), d.minX(), d.minY(),
                 d.minZ(), d.maxX(), d.maxY(), d.maxZ(), d.facing(), d.locked(), d.mode(), d.loop(), d.shuffle(),
-                d.autoplay(), d.audioMode(), d.radius(), d.fit(), d.permissions(), p);
+                d.autoplay(), d.audioMode(), d.radius(), d.fit(), d.rotation(), d.permissions(), p);
     }
 
     void setPermissions(int permissions) {
         ScreenData d = data;
         data = new ScreenData(d.screenId(), d.name(), d.owner(), d.ownerName(), d.dimension(), d.minX(), d.minY(),
                 d.minZ(), d.maxX(), d.maxY(), d.maxZ(), d.facing(), d.locked(), d.mode(), d.loop(), d.shuffle(),
-                d.autoplay(), d.audioMode(), d.radius(), d.fit(), permissions, d.playback());
+                d.autoplay(), d.audioMode(), d.radius(), d.fit(), d.rotation(), permissions, d.playback());
     }
 }

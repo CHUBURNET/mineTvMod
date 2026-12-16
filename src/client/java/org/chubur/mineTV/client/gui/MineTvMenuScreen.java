@@ -313,8 +313,11 @@ public final class MineTvMenuScreen extends Screen {
                 : MenuRules.timelineBlock(perms, d.mode(), hasItem, live, true)));
 
         int bw = (COLUMN - 12) / 4;
-        w.add(gate(Button.builder(Component.translatable("minetv.menu.prev"), b -> control(ControlAction.PREV))
-                .bounds(left, row(4), bw, 20).build(), s.queue().isEmpty() ? MenuRules.QUEUE_EMPTY : queueBlock));
+        // PROTOCOL.md §11.3: PREV restarts the current item; in LOCAL that is this player's own playback.
+        boolean local = d.mode() == PlaybackMode.LOCAL;
+        w.add(gate(Button.builder(Component.translatable("minetv.menu.prev"), b -> previous())
+                .bounds(left, row(4), bw, 20).build(), local ? (hasItem ? null : MenuRules.QUEUE_EMPTY)
+                : s.queue().isEmpty() ? MenuRules.QUEUE_EMPTY : queueBlock));
         boolean playing = isPlaying(s);
         playPause = Button.builder(Component.translatable(playing ? "minetv.menu.pause" : "minetv.menu.play"),
                 b -> togglePlay()).bounds(left + bw + 4, row(4), bw, 20).build();
@@ -340,6 +343,15 @@ public final class MineTvMenuScreen extends Screen {
 
     private Component speedLabel(ClientScreen s) {
         return Component.translatable("minetv.menu.speed", MenuRules.speed(currentSpeed(s)));
+    }
+
+    private void previous() {
+        ClientScreen s = screen();
+        if (s != null && s.data().mode() == PlaybackMode.LOCAL) {
+            players.localAction(session, screenId, ClientSettingKey.LOCAL_SEEK, "0");
+        } else {
+            control(ControlAction.PREV);
+        }
     }
 
     private void togglePlay() {
@@ -785,7 +797,7 @@ public final class MineTvMenuScreen extends Screen {
                 .withValues(PlaybackMode.values())
                 .withTooltip(m -> Tooltip.create(Component.translatable("minetv.mode." + m.name().toLowerCase(Locale.ROOT) + ".tooltip")))
                 .create(left, row(1), half, 20, Component.translatable("minetv.menu.mode"),
-                        (b, v) -> send(C2SPacket.Control.withEnum(screenId, ControlAction.SET_MODE, v))), settingsBlock));
+                        (b, v) -> setMode(v)), settingsBlock));
         w.add(gate(CycleButton.builder((LoopMode m) -> Component.translatable("minetv.loop." + m.name().toLowerCase(Locale.ROOT)), d.loop())
                 .withValues(LoopMode.values())
                 .create(left + half + 4, row(1), half, 20, Component.translatable("minetv.menu.loop"),
@@ -804,10 +816,33 @@ public final class MineTvMenuScreen extends Screen {
         w.add(gate(Button.builder(Component.translatable("minetv.menu.flip"), b -> control(ControlAction.FLIP))
                 .bounds(left + half + 4, row(3), half, 20)
                 .tooltip(Tooltip.create(Component.translatable("minetv.menu.flip.tooltip"))).build(), settingsBlock));
+        // PROTOCOL.md §11.1: quarter turns clockwise, shown in degrees
+        w.add(gate(CycleButton.builder((Integer r) -> Component.literal(r * 90 + "°"), Math.floorMod(d.rotation(), 4))
+                .withValues(0, 1, 2, 3)
+                .withTooltip(r -> Tooltip.create(Component.translatable("minetv.menu.rotation.tooltip")))
+                .create(left, row(4), COLUMN, 20, Component.translatable("minetv.menu.rotation"),
+                        (b, v) -> send(C2SPacket.Control.rotation(screenId, v))), settingsBlock));
         w.add(gate(Button.builder(Component.translatable("minetv.menu.delete").withStyle(net.minecraft.ChatFormatting.RED),
                         b -> confirmDelete())
                 .bounds(left, row(5), COLUMN, 20).build(), MenuRules.deleteBlock(perms)));
         return w;
+    }
+
+    /**
+     * SET_MODE (PROTOCOL.md §11.2): leaving LOCAL sends this player's own position of the current item, so
+     * the shared timeline continues where they were; any other switch sends -1.
+     */
+    private void setMode(PlaybackMode target) {
+        ClientScreen s = screen();
+        long position = -1;
+        if (s != null && s.data().mode() == PlaybackMode.LOCAL && target != PlaybackMode.LOCAL) {
+            QueueItem item = currentItem(s);
+            if (item != null && !item.isLive()) {
+                position = Math.max(-1, players.shownPositionMs(screenId));
+            }
+        }
+        LOG.info("Menu: mode of screen {} -> {} (local position {} ms)", screenId, target, position);
+        send(C2SPacket.Control.setMode(screenId, target, position));
     }
 
     /**

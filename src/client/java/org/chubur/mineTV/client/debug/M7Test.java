@@ -254,7 +254,31 @@ public final class M7Test {
             worldTicks = 0;
             cycleAt = t;
             phase = "title-" + cycle;
-            mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
+            if ("kick".equals(System.getProperty("minetv.m7.leave"))) {
+                // The server ends the connection: the client handles a Disconnect packet inside a task, the path
+                // of a kick or a remote server closing (Minecraft.disconnect() drops queued tasks there).
+                UUID player = mc.player.getUUID();
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> {
+                    ServerPlayer sp = server.getPlayerList().getPlayer(player);
+                    if (sp != null) {
+                        sp.connection.disconnect(net.minecraft.network.chat.Component.literal("M7 kick"));
+                    }
+                });
+            } else if ("race".equals(System.getProperty("minetv.m7.leave"))) {
+                // The connection closes first and Netty reports it (DISCONNECT on its own thread) before the client
+                // thread gets to Minecraft.disconnect(), whose dropAllTasks() then discards anything queued meanwhile:
+                // the order a remote server or a slow local channel can produce.
+                mc.getConnection().getConnection().disconnect(ClientLevel.DEFAULT_QUIT_MESSAGE);
+                try {
+                    Thread.sleep(300);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
+            } else {
+                mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
+            }
         }
     }
 

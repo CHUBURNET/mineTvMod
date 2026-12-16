@@ -30,6 +30,7 @@ import org.chubur.mineTV.protocol.type.PlaybackMode;
  * @param audioMode     audio mode
  * @param radius        radius
  * @param fit           fit
+ * @param rotation      picture rotation, clockwise quarter turns 0..3
  * @param queue         queue
  * @param queueRevision queue revision
  * @param playback      timeline anchor
@@ -37,5 +38,6 @@ import org.chubur.mineTV.protocol.type.PlaybackMode;
 public record ScreenSnapshot(UUID id, String name, UUID owner, String ownerName, String world, Cuboid bounds,
                              Facing facing, boolean locked, Set<UUID> trusted, PlaybackMode mode, LoopMode loop,
                              boolean shuffle, boolean autoplay, AudioMode audioMode, float radius, FitMode fit,
+                             int rotation,
                              List<QueueItem> queue, long queueRevision, PlaybackState playback) {
 }

@@ -50,6 +50,76 @@ class RenderMathTest {
         assertPoint(new double[] {4, 71, 0}, up.point(1, 1, 0));
     }
 
+    @Test
+    void rotationTurnsTheFrameClockwiseAndSwapsTheSize() {
+        for (Facing f : Facing.values()) {
+            ScreenGeometry base = ofFlat(f);
+            for (int k = 0; k < 4; k++) {
+                ScreenGeometry g = rotated(f, k);
+                // still right-handed and on the same face plane
+                assertEquals(f.dx(), g.ry() * g.uz() - g.rz() * g.uy(), f + " " + k);
+                assertEquals(f.dy(), g.rz() * g.ux() - g.rx() * g.uz(), f + " " + k);
+                assertEquals(f.dz(), g.rx() * g.uy() - g.ry() * g.ux(), f + " " + k);
+                assertPoint(base.point(0.5, 0.5, 0), g.point(0.5, 0.5, 0));
+                assertEquals(k % 2 == 0 ? base.width() : base.height(), g.width(), f + " " + k);
+                assertEquals(k % 2 == 0 ? base.height() : base.width(), g.height(), f + " " + k);
+            }
+            // one clockwise turn: the top lies along the former right axis
+            ScreenGeometry one = rotated(f, 1);
+            assertEquals(base.rx(), one.ux(), f.name());
+            assertEquals(base.ry(), one.uy(), f.name());
+            assertEquals(base.rz(), one.uz(), f.name());
+        }
+        // a NORTH-facing wall turned once: the viewer looks south, their right is west, so the top points west
+        ScreenGeometry wall = ScreenGeometry.of(0, 64, 10, 7, 68, 10, Facing.NORTH, 1);
+        assertEquals(-1, wall.ux());
+        assertEquals(5, wall.width(), 1e-9);
+        assertEquals(8, wall.height(), 1e-9);
+    }
+
+    @Test
+    void defaultRotationPointsTheTopAwayFromTheCreator() {
+        // yaw: 0 = south (+z), 90 = west (-x), 180 = north (-z), 270 = east (+x)
+        int[][] look = {{0, 1}, {-1, 0}, {0, -1}, {1, 0}};
+        for (Facing f : new Facing[] {Facing.UP, Facing.DOWN}) {
+            for (int i = 0; i < 4; i++) {
+                for (float jitter : new float[] {-40f, 0f, 40f}) {
+                    float yaw = i * 90f + jitter + (i % 2 == 0 ? 360f : -360f);
+                    int rotation = org.chubur.mineTV.server.screen.FacingResolver.defaultRotation(f, yaw);
+                    ScreenGeometry g = rotated(f, rotation);
+                    assertEquals(look[i][0], g.ux(), f + " yaw " + yaw);
+                    assertEquals(look[i][1], g.uz(), f + " yaw " + yaw);
+                }
+            }
+        }
+        for (Facing f : new Facing[] {Facing.NORTH, Facing.SOUTH, Facing.EAST, Facing.WEST}) {
+            assertEquals(0, org.chubur.mineTV.server.screen.FacingResolver.defaultRotation(f, 123f), f.name());
+        }
+    }
+
+    @Test
+    void fitUsesTheTurnedAspect() {
+        // a 16x9 wall turned once is 9 wide and 16 high: a 16:9 video letterboxes to a band in the middle
+        ScreenGeometry g = ScreenGeometry.of(0, 0, 0, 15, 8, 0, Facing.SOUTH, 1);
+        FitLayout fit = FitLayout.compute(org.chubur.mineTV.protocol.type.FitMode.LETTERBOX, g.width(), g.height(),
+                1920, 1080);
+        assertEquals(0, fit.s0(), 1e-9);
+        assertEquals(1, fit.s1(), 1e-9);
+        double h = (9.0 / 16) / (16.0 / 9);
+        assertEquals((1 - h) / 2, fit.t0(), 1e-9);
+        // a 9:16 portrait video fills it exactly
+        assertEquals(false, FitLayout.compute(org.chubur.mineTV.protocol.type.FitMode.LETTERBOX, g.width(),
+                g.height(), 1080, 1920).hasBars());
+    }
+
+    private static ScreenGeometry rotated(Facing f, int k) {
+        return switch (f) {
+            case NORTH, SOUTH -> ScreenGeometry.of(-2, 10, 3, 2, 12, 3, f, k);
+            case EAST, WEST -> ScreenGeometry.of(4, 10, -2, 4, 12, 2, f, k);
+            case UP, DOWN -> ScreenGeometry.of(-2, 10, -2, 2, 10, 2, f, k);
+        };
+    }
+
     private static ScreenGeometry ofFlat(Facing f) {
         return switch (f) {
             case NORTH, SOUTH -> ScreenGeometry.of(-2, 10, 3, 2, 12, 3, f);

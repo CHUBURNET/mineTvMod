@@ -1,10 +1,10 @@
 package org.chubur.mineTV.protocol;
 
-/** Constants of PROTOCOL.md v1. */
+/** Constants of PROTOCOL.md v2. */
 public final class Protocol {
 
     /** Protocol version sent in {@code Hello} / {@code HelloAck}. */
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     /** The single plugin channel used in both directions. */
     public static final String CHANNEL = "minetv:main";
     /** Maximum size of a client-to-server payload. */
@@ -26,6 +26,9 @@ public final class Protocol {
 
     /** Minimum playback speed. */
     public static final float MIN_SPEED = 0.25f;
+    /** Highest {@code ScreenData.rotation} / {@code SET_ROTATION} value (quarter turns clockwise, §11.1). */
+    public static final int MAX_ROTATION = 3;
+
     /** Maximum playback speed. */
     public static final float MAX_SPEED = 2.0f;
 

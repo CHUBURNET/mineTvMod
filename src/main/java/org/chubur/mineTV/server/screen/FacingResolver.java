@@ -41,6 +41,32 @@ public final class FacingResolver {
     }
 
     /**
+     * Rotation of a new screen (PROTOCOL.md §11.1). Vertical screens get 0. On a horizontal screen
+     * rotation 0 puts the picture's top to the north, and each clockwise quarter turn (seen from the
+     * picture side) moves it onto the picture's right axis: east for {@code UP}, west for {@code DOWN}.
+     * The result points the top away from the creator, along their yaw rounded to N/E/S/W.
+     *
+     * @param facing picture side
+     * @param yaw    creator's yaw in degrees (Minecraft: 0 = south, 90 = west, 180 = north, 270 = east)
+     * @return quarter turns clockwise, 0..3
+     */
+    public static int defaultRotation(Facing facing, float yaw) {
+        if (facing != Facing.UP && facing != Facing.DOWN) {
+            return 0;
+        }
+        // 0 = south, 1 = west, 2 = north, 3 = east
+        int look = Math.floorMod(Math.round(yaw / 90f), 4);
+        int clockwiseFromNorth = switch (look) {
+            case 2 -> 0; // north
+            case 3 -> 1; // east
+            case 0 -> 2; // south
+            default -> 3; // west
+        };
+        // UP: N -> E -> S -> W; DOWN is mirrored: N -> W -> S -> E.
+        return facing == Facing.UP ? clockwiseFromNorth : Math.floorMod(-clockwiseFromNorth, 4);
+    }
+
+    /**
      * Width and height of the picture rectangle for limit checks: for walls the horizontal extent
      * and the vertical extent, for floors/ceilings the x and z extents.
      *

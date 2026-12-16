@@ -41,8 +41,6 @@ public final class PlaybackEngine {
     public static final long ERROR_SKIP_DELAY_MS = 3000;
     /** Tolerance of the ENDED plausibility check. */
     public static final long ENDED_TOLERANCE_MS = 5000;
-    /** {@code prev} restarts the current item when it played longer than this. */
-    public static final long PREV_RESTART_THRESHOLD_MS = 3000;
 
     /**
      * An item to add, as given by a client or a command.
@@ -144,7 +142,42 @@ public final class PlaybackEngine {
     }
 
     /**
-     * Moves to the next item (caller holds the lock).
+     * Takes the current item out of the way before the screen moves forward from it (PROTOCOL.md
+     * §11.3): removed with {@code LoopMode.NONE}, moved to the end with {@code ALL}, kept in place
+     * with {@code ONE}. Caller holds the lock.
+     *
+     * @return the index of the item after the current one in the changed queue, wrapping to 0; -1
+     *         when the queue became empty. Without a current item this is 0 (or -1 if empty).
+     */
+    private int retireCurrentLocked(Screen s) {
+        List<QueueItem> q = s.queueUnsafe();
+        int cur = s.queueIndex();
+        if (cur < 0 || cur >= q.size()) {
+            return q.isEmpty() ? -1 : 0;
+        }
+        int next;
+        switch (s.loop()) {
+            case NONE -> {
+                q.remove(cur);
+                next = cur;
+                s.bumpQueueRevision();
+            }
+            case ALL -> {
+                q.add(q.remove(cur));
+                next = cur == q.size() - 1 ? 0 : cur;
+                s.bumpQueueRevision();
+            }
+            default -> next = cur + 1;
+        }
+        if (q.isEmpty()) {
+            return -1;
+        }
+        return next >= q.size() ? 0 : next;
+    }
+
+    /**
+     * Moves forward from the current item (autoplay at the end, NEXT, ERROR skip; PROTOCOL.md §11.3).
+     * Caller holds the lock; the queue changes, so callers broadcast the queue too.
      *
      * @param respectLoopOne restart the current item when {@code LoopMode.ONE}
      */
@@ -154,56 +187,42 @@ public final class PlaybackEngine {
             s.setItem(now, -1, PlayState.IDLE);
             return;
         }
-        int cur = s.queueIndex();
-        if (respectLoopOne && s.loop() == LoopMode.ONE && cur >= 0) {
-            s.setItem(now, cur, PlayState.PLAYING);
+        if (respectLoopOne && s.loop() == LoopMode.ONE && s.queueIndex() >= 0) {
+            s.setItem(now, s.queueIndex(), PlayState.PLAYING);
             return;
         }
-        int next;
-        if (s.shuffle()) {
-            next = pickShuffleLocked(s, cur);
-        } else {
-            next = cur + 1;
-            if (next >= q.size()) {
-                next = s.loop() != LoopMode.NONE ? 0 : -1;
-            }
+        boolean hadItem = s.currentQueueItem() != null;
+        int next = retireCurrentLocked(s);
+        if (next >= 0 && s.shuffle()) {
+            next = pickShuffleLocked(s, hadItem);
         }
         s.setItem(now, next, next < 0 ? PlayState.IDLE : PlayState.PLAYING);
     }
 
-    /** Random unplayed item; resets the played set once everything was played (if looping). */
-    private int pickShuffleLocked(Screen s, int cur) {
+    /**
+     * Random item for shuffle among the others (PROTOCOL.md §11.3). After {@link #retireCurrentLocked}
+     * the retired item is either gone or, with {@code ALL} / {@code ONE}, still in the queue; it is
+     * only picked when nothing else is left.
+     *
+     * @param hadItem whether an item was playing before the move
+     */
+    private int pickShuffleLocked(Screen s, boolean hadItem) {
         List<QueueItem> q = s.queueUnsafe();
-        if (cur >= 0) {
-            s.playedUnsafe().add(q.get(cur).itemId());
-        }
+        UUID previous = hadItem ? s.currentItem() : null;
         List<Integer> candidates = new ArrayList<>();
         for (int i = 0; i < q.size(); i++) {
-            if (!s.playedUnsafe().contains(q.get(i).itemId())) {
+            if (!q.get(i).itemId().equals(previous)) {
                 candidates.add(i);
             }
         }
         if (candidates.isEmpty()) {
-            if (s.loop() == LoopMode.NONE) {
-                s.playedUnsafe().clear();
-                return -1;
-            }
-            s.playedUnsafe().clear();
-            for (int i = 0; i < q.size(); i++) {
-                if (i != cur || q.size() == 1) {
-                    candidates.add(i);
-                }
-            }
+            return 0;
         }
         return candidates.get(random.nextInt(candidates.size()));
     }
 
     private int firstIndexLocked(Screen s) {
-        if (s.shuffle()) {
-            s.playedUnsafe().clear();
-            return pickShuffleLocked(s, -1);
-        }
-        return 0;
+        return s.shuffle() ? pickShuffleLocked(s, false) : 0;
     }
 
     /**
@@ -359,11 +378,15 @@ public final class PlaybackEngine {
             }
             advanceLocked(s, now, false);
         }
-        playbackChanged(s);
+        queueChanged(s, true);
         return OpResult.OK;
     }
 
-    /** PREV: restart the item if it played more than 3 s (not in LOCAL), else go to the previous item. */
+    /**
+     * PREV (PROTOCOL.md §11.3): there is no history, so it restarts the current item at 0 in
+     * SHARED/BROADCAST. In LOCAL the mod client restarts locally and the server has nothing to change;
+     * a live item has no position to restart.
+     */
     public OpResult prev(Actor a, Screen s) {
         OpResult denied = require(s, a, Bits.CAN_EDIT_QUEUE);
         if (denied != null) {
@@ -371,29 +394,25 @@ public final class PlaybackEngine {
         }
         long now = clock.getAsLong();
         synchronized (s) {
-            List<QueueItem> q = s.queueUnsafe();
-            if (q.isEmpty()) {
+            if (s.queueUnsafe().isEmpty()) {
                 return OpResult.fail(ReasonKeys.QUEUE_EMPTY);
             }
-            int cur = s.queueIndex();
             QueueItem item = s.currentQueueItem();
-            if (item != null && s.mode() != PlaybackMode.LOCAL && !item.isLive()
-                    && s.positionAt(now) > PREV_RESTART_THRESHOLD_MS) {
-                PlayState state = s.state() == PlayState.PAUSED ? PlayState.PAUSED : PlayState.PLAYING;
-                s.reanchor(now, state, 0, s.speed());
-            } else {
-                int idx = cur < 0 ? q.size() - 1 : cur - 1;
-                if (idx < 0) {
-                    idx = s.loop() == LoopMode.ALL ? q.size() - 1 : 0;
-                }
-                s.setItem(now, idx, PlayState.PLAYING);
+            if (item == null) {
+                return OpResult.fail(ReasonKeys.NOTHING_PLAYING);
             }
+            if (s.mode() == PlaybackMode.LOCAL || item.isLive()) {
+                return OpResult.OK;
+            }
+            PlayState state = s.state() == PlayState.PAUSED ? PlayState.PAUSED : PlayState.PLAYING;
+            s.reanchor(now, state, 0, s.speed());
+            s.markItemStarted(now);
         }
         playbackChanged(s);
         return OpResult.OK;
     }
 
-    /** JUMP_TO an index. */
+    /** JUMP_TO an index; the item that was playing leaves the queue (PROTOCOL.md §11.3). */
     public OpResult jump(Actor a, Screen s, int index) {
         OpResult denied = require(s, a, Bits.CAN_EDIT_QUEUE);
         if (denied != null) {
@@ -401,22 +420,30 @@ public final class PlaybackEngine {
         }
         long now = clock.getAsLong();
         synchronized (s) {
-            if (index < 0 || index >= s.queueUnsafe().size()) {
+            List<QueueItem> q = s.queueUnsafe();
+            if (index < 0 || index >= q.size()) {
                 return OpResult.fail(ReasonKeys.INVALID_INDEX);
             }
-            s.setItem(now, index, PlayState.PLAYING);
+            // PROTOCOL.md §11.3: only the item that was playing leaves (or goes to the end with ALL).
+            UUID target = q.get(index).itemId();
+            if (s.currentQueueItem() != null && !target.equals(s.currentItem())) {
+                retireCurrentLocked(s);
+            }
+            s.setItem(now, s.indexOf(target), PlayState.PLAYING);
         }
-        playbackChanged(s);
+        queueChanged(s, true);
         return OpResult.OK;
     }
 
     /**
-     * SET_MODE (PROTOCOL.md §10.3). Switching to BROADCAST needs {@code minetv.mode.broadcast}; since
-     * nobody can control a BROADCAST timeline, a paused timeline resumes and the speed is reset to 1.0.
-     * Leaving LOCAL restarts the current item at 0 in PLAYING (the server has no per-player
-     * positions); entering LOCAL anchors at the current timeline position.
+     * SET_MODE (PROTOCOL.md §10.3, §11.2). Switching to BROADCAST needs {@code minetv.mode.broadcast};
+     * since nobody can control a BROADCAST timeline, a paused timeline resumes and the speed is reset to
+     * 1.0. Leaving LOCAL continues the current item in PLAYING at the switching client's local
+     * position, or at 0 when none was sent; entering LOCAL anchors at the current timeline position.
+     *
+     * @param positionMs local position of the sender when leaving LOCAL, {@code -1} = none
      */
-    public OpResult setMode(Actor a, Screen s, PlaybackMode mode) {
+    public OpResult setMode(Actor a, Screen s, PlaybackMode mode, long positionMs) {
         OpResult denied = require(s, a, Bits.CAN_EDIT_SETTINGS);
         if (denied != null) {
             return denied;
@@ -435,7 +462,12 @@ public final class PlaybackEngine {
             s.mode(mode);
             s.endedViewersUnsafe().clear();
             if (leavingLocal && s.currentItem() != null) {
-                s.reanchor(now, PlayState.PLAYING, 0, speed);
+                QueueItem item = s.currentQueueItem();
+                long start = 0;
+                if (positionMs >= 0 && item != null && !item.isLive()) {
+                    start = item.durationMs() > 0 ? Math.min(positionMs, item.durationMs()) : positionMs;
+                }
+                s.reanchor(now, PlayState.PLAYING, start, speed);
                 s.markItemStarted(now);
             } else {
                 long pos = s.positionAt(now);
@@ -507,7 +539,6 @@ public final class PlaybackEngine {
             }
             if (replaceAll) {
                 q.clear();
-                s.playedUnsafe().clear();
             }
             int room = Math.max(0, limit - q.size());
             if (accepted.size() > room) {
@@ -554,7 +585,6 @@ public final class PlaybackEngine {
             }
             List<QueueItem> q = s.queueUnsafe();
             q.remove(idx);
-            s.playedUnsafe().remove(itemId);
             s.bumpQueueRevision();
             int cur = s.queueIndex();
             if (idx < cur) {
@@ -620,7 +650,6 @@ public final class PlaybackEngine {
         long now = clock.getAsLong();
         synchronized (s) {
             s.queueUnsafe().clear();
-            s.playedUnsafe().clear();
             s.bumpQueueRevision();
             s.setItem(now, -1, PlayState.IDLE);
         }
@@ -682,7 +711,9 @@ public final class PlaybackEngine {
     public void reportEnded(UUID viewer, Screen s, UUID itemId) {
         long now = clock.getAsLong();
         boolean changed = false;
+        boolean queueToo;
         synchronized (s) {
+            long rev = s.queueRevision();
             if (!itemId.equals(s.currentItem())) {
                 return;
             }
@@ -708,8 +739,11 @@ public final class PlaybackEngine {
                     changed = true;
                 }
             }
+            queueToo = rev != s.queueRevision();
         }
-        if (changed) {
+        if (queueToo) {
+            queueChanged(s, true);
+        } else if (changed) {
             playbackChanged(s);
         }
     }
@@ -785,6 +819,7 @@ public final class PlaybackEngine {
         long now = clock.getAsLong();
         for (Screen s : screens) {
             boolean changed = false;
+            boolean queueToo = false;
             synchronized (s) {
                 long skipAt = s.pendingSkipAt();
                 if (skipAt != 0) {
@@ -795,28 +830,35 @@ public final class PlaybackEngine {
                         if (failed.equals(s.currentItem()) && !skipLandsOnSameItemLocked(s)) {
                             advanceLocked(s, now, false);
                             changed = true;
+                            queueToo = true;
                         }
                     }
                 } else if (s.mode() == PlaybackMode.LOCAL) {
+                    long rev = s.queueRevision();
                     changed = evaluateLocalEndLocked(s, now, null);
+                    queueToo = rev != s.queueRevision();
                 } else if (s.state() == PlayState.PLAYING) {
                     QueueItem item = s.currentQueueItem();
                     if (item != null && item.durationMs() > 0 && s.positionAt(now) >= item.durationMs()) {
+                        long rev = s.queueRevision();
                         onItemEndedLocked(s, now);
                         changed = true;
+                        queueToo = rev != s.queueRevision();
                     }
                 }
             }
-            if (changed) {
+            if (queueToo) {
+                queueChanged(s, true);
+            } else if (changed) {
                 playbackChanged(s);
             }
         }
     }
 
     /**
-     * Restores the timeline after a restart (PLUGIN_PROMPT §9): PLAYING SHARED/BROADCAST screens
-     * continue from the position they had when last saved, live streams rejoin the live edge,
-     * LOCAL screens restart the current item.
+     * Restores the timeline after a restart (PROTOCOL.md §11.4): SHARED screens with a non-live item
+     * come back PAUSED at the saved position, BROADCAST screens and live items come back PLAYING
+     * (live at the edge), LOCAL screens keep their item and clients start it at 0.
      *
      * @param s       restored screen
      * @param savedAt server time the anchor was last written
@@ -829,20 +871,15 @@ public final class PlaybackEngine {
                 s.setItem(now, -1, PlayState.IDLE);
                 return;
             }
-            PlayState state = s.state();
-            if (state == PlayState.PLAYING || state == PlayState.ERROR) {
-                long pos;
-                if (item.isLive() || s.mode() == PlaybackMode.LOCAL) {
-                    pos = 0;
-                } else {
-                    // ERROR is not PLAYING, so positionAt returns the frozen anchor position.
-                    long base = s.positionAt(savedAt);
-                    pos = item.durationMs() > 0 ? Math.min(base, item.durationMs()) : base;
-                }
-                s.reanchor(now, PlayState.PLAYING, pos, s.speed());
-            } else {
-                s.reanchor(now, state, s.positionAt(now), s.speed());
+            if (s.mode() == PlaybackMode.LOCAL || item.isLive()) {
+                s.reanchor(now, PlayState.PLAYING, 0, s.speed());
+                return;
             }
+            // positionAt(savedAt) is the position at the last save; PAUSED / ERROR anchors are frozen.
+            long base = s.positionAt(savedAt);
+            long pos = item.durationMs() > 0 ? Math.min(base, item.durationMs()) : base;
+            PlayState state = s.mode() == PlaybackMode.BROADCAST ? PlayState.PLAYING : PlayState.PAUSED;
+            s.reanchor(now, state, pos, s.speed());
         }
     }
 }

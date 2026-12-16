@@ -48,6 +48,7 @@ public final class Screen {
     private AudioMode audioMode = AudioMode.SPATIAL;
     private float radius;
     private FitMode fit = FitMode.LETTERBOX;
+    private int rotation;
 
     private final List<QueueItem> queue = new ArrayList<>();
     private long queueRevision;
@@ -61,7 +62,6 @@ public final class Screen {
     private float speed = 1f;
 
     // Transient runtime state (not persisted).
-    private final Set<UUID> played = new HashSet<>();
     private final Set<UUID> endedViewers = new HashSet<>();
     private final Map<UUID, String> errorViewers = new HashMap<>();
     private long pendingSkipAt;
@@ -104,6 +104,7 @@ public final class Screen {
         screen.autoplay = s.autoplay();
         screen.audioMode = s.audioMode();
         screen.fit = s.fit();
+        screen.rotation = s.rotation();
         screen.queue.addAll(s.queue());
         screen.queueRevision = s.queueRevision();
         PlaybackState p = s.playback();
@@ -229,9 +230,6 @@ public final class Screen {
     /** Sets shuffle. */
     public synchronized void shuffle(boolean value) {
         this.shuffle = value;
-        if (!value) {
-            played.clear();
-        }
     }
 
     /** @return autoplay flag */
@@ -272,6 +270,16 @@ public final class Screen {
     /** Sets the fit mode. */
     public synchronized void fit(FitMode value) {
         this.fit = value;
+    }
+
+    /** @return picture rotation in clockwise quarter turns, 0..3 (PROTOCOL.md §11.1) */
+    public synchronized int rotation() {
+        return rotation;
+    }
+
+    /** Sets the picture rotation; the value is reduced modulo 4. */
+    public synchronized void rotation(int quarterTurns) {
+        this.rotation = Math.floorMod(quarterTurns, 4);
     }
 
     // ------------------------------------------------------------------ queue (caller holds the lock)
@@ -382,7 +390,6 @@ public final class Screen {
         } else {
             currentItem = queue.get(index).itemId();
             queueIndex = index;
-            played.add(currentItem);
         }
         endedViewers.clear();
         errorViewers.clear();
@@ -405,11 +412,6 @@ public final class Screen {
     /** @return time the current item was (re)started */
     public synchronized long itemStartedAt() {
         return itemStartedAt;
-    }
-
-    /** @return played set for shuffle (live; caller holds the lock) */
-    public Set<UUID> playedUnsafe() {
-        return played;
     }
 
     /** @return viewers that reported ENDED for the current item (live; caller holds the lock) */
@@ -443,7 +445,7 @@ public final class Screen {
     /** @return an immutable snapshot of every persisted field */
     public synchronized ScreenSnapshot snapshot() {
         return new ScreenSnapshot(id, name, owner, ownerName, world, bounds, facing, locked, Set.copyOf(trusted),
-                mode, loop, shuffle, autoplay, audioMode, radius, fit, List.copyOf(queue), queueRevision,
+                mode, loop, shuffle, autoplay, audioMode, radius, fit, rotation, List.copyOf(queue), queueRevision,
                 playback());
     }
 
@@ -456,7 +458,7 @@ public final class Screen {
     public synchronized ScreenData toData(int permissions) {
         return new ScreenData(id, name, owner, ownerName, world, bounds.minX(), bounds.minY(), bounds.minZ(),
                 bounds.maxX(), bounds.maxY(), bounds.maxZ(), facing, locked, mode, loop, shuffle, autoplay,
-                audioMode, radius, fit, permissions, playback());
+                audioMode, radius, fit, rotation, permissions, playback());
     }
 
     @Override

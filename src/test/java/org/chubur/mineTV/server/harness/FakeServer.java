@@ -145,7 +145,7 @@ public final class FakeServer {
 
     /** Creates a screen owned by the client. */
     public Screen createScreen(FakeClient owner, Cuboid box, Facing facing) {
-        var result = core.screens().create(Actor.player(owner.uuid(), owner.name()), null, WORLD, box, facing);
+        var result = core.screens().create(Actor.player(owner.uuid(), owner.name()), null, WORLD, box, facing, 0);
         if (!result.result().success()) {
             throw new IllegalStateException(result.result().reason());
         }

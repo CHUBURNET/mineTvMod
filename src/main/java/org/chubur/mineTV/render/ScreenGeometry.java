@@ -7,6 +7,9 @@ import org.chubur.mineTV.protocol.type.Facing;
  * World-space rectangle of a screen's picture side. {@code origin} is the bottom-left corner as seen by a
  * viewer standing in front of the {@code facing} side, {@code right}/{@code up} are unit axes and
  * {@code width}/{@code height} the size in blocks. For floor and ceiling screens the picture's top points north.
+ * A rotation (PROTOCOL.md §11.1) turns this frame in quarter turns clockwise as seen by the viewer, so after
+ * one turn the picture's top lies along the former right axis and {@code width}/{@code height} swap; fit,
+ * overlays and hit tests then work in the turned frame without knowing about the rotation.
  */
 public record ScreenGeometry(double ox, double oy, double oz,
                              int rx, int ry, int rz,
@@ -14,8 +17,18 @@ public record ScreenGeometry(double ox, double oy, double oz,
                              int nx, int ny, int nz,
                              double width, double height) {
 
-    /** Builds the rectangle of a screen's block box (inclusive block coordinates). */
+    /** Builds the unrotated rectangle of a screen's block box (inclusive block coordinates). */
     public static ScreenGeometry of(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, Facing facing) {
+        return of(minX, minY, minZ, maxX, maxY, maxZ, facing, 0);
+    }
+
+    /**
+     * Builds the rectangle of a screen's block box (inclusive block coordinates).
+     *
+     * @param rotation picture rotation in quarter turns clockwise, seen from the {@code facing} side
+     */
+    public static ScreenGeometry of(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, Facing facing,
+                                    int rotation) {
         int nx = facing.dx();
         int ny = facing.dy();
         int nz = facing.dz();
@@ -30,6 +43,18 @@ public record ScreenGeometry(double ox, double oy, double oz,
         int rx = fy * uz - fz * uy;
         int ry = fz * ux - fx * uz;
         int rz = fx * uy - fy * ux;
+        // Clockwise quarter turn: the top moves onto the right axis, the right axis onto the old bottom.
+        for (int k = Math.floorMod(rotation, 4); k > 0; k--) {
+            int tx = ux;
+            int ty = uy;
+            int tz = uz;
+            ux = rx;
+            uy = ry;
+            uz = rz;
+            rx = -tx;
+            ry = -ty;
+            rz = -tz;
+        }
         double[] lo = {minX, minY, minZ};
         double[] hi = {maxX + 1, maxY + 1, maxZ + 1};
         int[] r = {rx, ry, rz};
@@ -54,7 +79,7 @@ public record ScreenGeometry(double ox, double oy, double oz,
 
     /** Builds the rectangle of a screen. */
     public static ScreenGeometry of(ScreenData d) {
-        return of(d.minX(), d.minY(), d.minZ(), d.maxX(), d.maxY(), d.maxZ(), d.facing());
+        return of(d.minX(), d.minY(), d.minZ(), d.maxX(), d.maxY(), d.maxZ(), d.facing(), d.rotation());
     }
 
     /**

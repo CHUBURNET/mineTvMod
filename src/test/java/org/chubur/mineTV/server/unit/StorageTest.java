@@ -36,6 +36,7 @@ class StorageTest {
         s.trust(UUID.randomUUID());
         s.locked(true);
         s.loop(LoopMode.ALL);
+        s.rotation(3);
         s.queueUnsafe().add(new QueueItem(UUID.randomUUID(), "https://example.com/a.mp4", SourceType.DIRECT,
                 "A", 120_000, s.owner()));
         s.queueUnsafe().add(new QueueItem(UUID.randomUUID(), "https://twitch.tv/x", SourceType.TWITCH_LIVE,
@@ -50,6 +51,15 @@ class StorageTest {
         ScreenJson.Stored stored = ScreenJson.read(ScreenJson.write(snap, 4242));
         assertEquals(snap, stored.snapshot());
         assertEquals(4242, stored.savedAt());
+        assertEquals(3, stored.snapshot().rotation());
+    }
+
+    @Test
+    void savesWithoutRotationLoadUnrotated() {
+        // screens.json written by 1.0.0-beta.1 (protocol v1) has no "rotation" key
+        com.google.gson.JsonObject json = ScreenJson.write(screen().snapshot(), 1);
+        json.remove("rotation");
+        assertEquals(0, ScreenJson.read(json).snapshot().rotation());
     }
 
     @Test
