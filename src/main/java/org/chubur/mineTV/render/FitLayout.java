@@ -8,6 +8,14 @@ import org.chubur.mineTV.protocol.type.FitMode;
  */
 public record FitLayout(double s0, double t0, double s1, double t1, float u0, float v0, float u1, float v1) {
 
+    /**
+     * @param k drawn share of the texture width (the texture carries row padding to the right of the picture)
+     * @return this layout with {@code u0}/{@code u1} scaled by {@code k}
+     */
+    public FitLayout withUScale(float k) {
+        return k == 1f ? this : new FitLayout(s0, t0, s1, t1, u0 * k, v0, u1 * k, v1);
+    }
+
     /** Whether the picture leaves bars that must be drawn black. */
     public boolean hasBars() {
         return s0 > 1e-6 || t0 > 1e-6 || s1 < 1 - 1e-6 || t1 < 1 - 1e-6;

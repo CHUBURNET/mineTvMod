@@ -9,6 +9,9 @@ run/
 run-*/
 logs/
 *.log
+# measurement logs that belong to the milestone reports
+!docs/reports/**/logs/
+!docs/reports/**/*.log
 
 # IDEs
 .idea/

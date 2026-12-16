@@ -31,6 +31,13 @@ import org.slf4j.LoggerFactory;
  * the integrated server exactly as a player would: a black concrete wall is placed, the wand selection is set and
  * {@code /mtv create} and {@code /mtv url} run as the player. Playback then reaches the client through the
  * protocol (ScreenFull, QueueState, Playback, clock sync) and the normal screen path plays it.
+ *
+ * <p>With {@code -Dminetv.autotest.menu=<playlist URL>} (server mode) a menu tour follows the first screenshot:
+ * the menu is requested with {@code OpenMenuRequest} exactly as Shift + right-click does, each tab is
+ * screenshotted ({@code screenshots/minetv-menu-N-<tab>.png}); on the way the playlist is imported with
+ * "Append", the subtitles are set to {@code minetv.autotest.subs} (default {@code ru}) and the quality to
+ * {@code minetv.autotest.quality} (default {@code 480p}, a seamless switch); after the menu closes a final
+ * screenshot shows the picture with subtitles ({@code minetv-menu-6-world.png}).
  */
 public final class AutoTest {
 
@@ -46,6 +53,9 @@ public final class AutoTest {
     private boolean shot;
     private boolean stopping;
     private final boolean viaServer = Boolean.getBoolean("minetv.autotest.server");
+    private final @Nullable String menuPlaylist = System.getProperty("minetv.autotest.menu");
+    private int tourStep = -1;
+    private double tourAt;
 
     private AutoTest(String url, int seconds, int shotAt) {
         this.url = url;
@@ -92,6 +102,13 @@ public final class AutoTest {
             shot = true;
             Screenshot.grab(mc.gameDirectory, mc.gameRenderer.mainRenderTarget(),
                     msg -> LOG.info("Auto-test screenshot: {}", msg.getString()));
+            if (viaServer && menuPlaylist != null) {
+                tourStep = 0;
+                tourAt = elapsed + 1;
+            }
+        }
+        if (tourStep >= 0 && elapsed >= tourAt) {
+            menuTour(mc, elapsed);
         }
         if (elapsed >= seconds) {
             LOG.info("Auto-test finished after {} s, quitting", seconds);
@@ -100,6 +117,193 @@ public final class AutoTest {
             return List.of();
         }
         return viaServer ? List.of() : List.of(target);
+    }
+
+    private static final String[] RAPID = {"360p", "240p", "144p", "720p"};
+    private static final String[] TAB_NAMES = {"playback", "queue", "video", "audio", "screen"};
+    private double tourDeadline;
+
+    /** One step of the menu tour; sets {@link #tourAt} to when the next step runs. */
+    private void menuTour(Minecraft mc, double now) {
+        org.chubur.mineTV.client.net.ClientSession session = org.chubur.mineTV.client.MineTVClient.session();
+        org.chubur.mineTV.client.gui.MineTvMenuScreen menu =
+                mc.gui.screen() instanceof org.chubur.mineTV.client.gui.MineTvMenuScreen m ? m : null;
+        switch (tourStep) {
+            case 0 -> { // the same request Shift + right-click sends
+                // The integrated server is authoritative: the client may still hold a deleted screen of the same name.
+                org.chubur.mineTV.server.screen.Screen live =
+                        org.chubur.mineTV.platform.fabric.server.ServerBootstrap.runtime().core().registry().byName("autotest");
+                UUID id = live == null || session == null ? null : live.id();
+                if (id == null) {
+                    LOG.error("Auto-test menu tour: no 'autotest' screen");
+                    tourStep = -1;
+                    return;
+                }
+                session.send(new org.chubur.mineTV.protocol.packet.C2SPacket.OpenMenuRequest(id));
+                LOG.info("Auto-test menu tour: OpenMenuRequest sent");
+                tourDeadline = now + 10;
+                next(now, 1);
+            }
+            case 1 -> {
+                if (menu == null) {
+                    if (now < tourDeadline) {
+                        tourAt = now + 0.25; // poll: the integrated server may be busy for a moment
+                        return;
+                    }
+                    LOG.error("Auto-test menu tour: the server did not open the menu");
+                    tourStep = -1;
+                    return;
+                }
+                menu.selectTab(0);
+                next(now, 2);
+            }
+            case 2 -> shotTab(mc, menu, 0, now);
+            case 3 -> { // queue: import the playlist with "Append"
+                menu.selectTab(1);
+                menu.submitForTest(menuPlaylist);
+                tourDeadline = now + 60;
+                next(now, 1);
+            }
+            case 4 -> {
+                if (menu.playlistPending()) {
+                    menu.importForTest(false);
+                    LOG.info("Auto-test menu tour: playlist appended");
+                    next(now, 3);
+                } else if (now > tourDeadline) {
+                    LOG.warn("Auto-test menu tour: the playlist did not resolve in time");
+                    next(now, 0);
+                } else {
+                    tourAt = now + 0.5;
+                }
+            }
+            case 5 -> shotTab(mc, menu, 1, now);
+            case 6 -> { // video: personal subtitles and quality (a seamless switch while SHARED playback runs)
+                menu.selectTab(2);
+                String subs = System.getProperty("minetv.autotest.subs", "ru");
+                String quality = System.getProperty("minetv.autotest.quality", "480p");
+                menu.personalForTest(e -> {
+                    e.subtitles = subs;
+                    e.quality = quality;
+                });
+                menu.selectTab(2);
+                LOG.info("Auto-test menu tour: subtitles {} and quality {} chosen", subs, quality);
+                next(now, 3);
+            }
+            case 7 -> shotTab(mc, menu, 2, now);
+            case 8 -> {
+                menu.selectTab(3);
+                next(now, 1.5);
+            }
+            case 9 -> shotTab(mc, menu, 3, now);
+            case 10 -> {
+                menu.selectTab(4);
+                next(now, 1.5);
+            }
+            case 11 -> shotTab(mc, menu, 4, now);
+            case 12 -> {
+                menu.onClose();
+                next(now, 8);
+            }
+            case 13 -> {
+                shot(mc, "minetv-menu-6-world.png");
+                next(now, 0.5);
+            }
+            case 14 -> { // wand selection overlapping the screen: red outline + problem text
+                serverSelection(mc, 0);
+                next(now, 1.5);
+            }
+            case 15 -> {
+                shot(mc, "minetv-selection-1-red.png");
+                next(now, 0.5);
+            }
+            case 16 -> { // a free area above the screen: green outline
+                serverSelection(mc, 6);
+                next(now, 1.5);
+            }
+            case 17 -> {
+                shot(mc, "minetv-selection-2-green.png");
+                next(now, 0.5);
+            }
+            case 18 -> {
+                mc.gui.setScreen(new org.chubur.mineTV.client.gui.MineTvOptionsScreen(null));
+                next(now, 1.5);
+            }
+            case 19 -> {
+                shot(mc, "minetv-options.png");
+                mc.gui.setScreen(null);
+                if (Boolean.getBoolean("minetv.autotest.rapid")) {
+                    next(now, 3);
+                } else {
+                    tourStep = -1;
+                }
+            }
+            case 20, 21, 22, 23 -> { // rapid switches: each one replaces a candidate that is still opening
+                String quality = RAPID[tourStep - 20];
+                UUID id = org.chubur.mineTV.platform.fabric.server.ServerBootstrap.runtime().core().registry()
+                        .byName("autotest").id();
+                org.chubur.mineTV.config.PersonalSettings.Entry e =
+                        org.chubur.mineTV.client.config.MineTvSettings.personal(id);
+                e.quality = quality;
+                org.chubur.mineTV.client.config.MineTvSettings.setPersonal(id, e);
+                org.chubur.mineTV.platform.fabric.client.FabricClientHooks.players().applyPersonal(id);
+                LOG.info("Auto-test rapid switch: quality {}", quality);
+                next(now, tourStep == 23 ? 10 : 0.5);
+            }
+            case 24 -> {
+                LOG.info("Auto-test rapid switches: the client kept running");
+                tourStep = -1;
+            }
+            default -> tourStep = -1;
+        }
+    }
+
+    private void shotTab(Minecraft mc, org.chubur.mineTV.client.gui.@Nullable MineTvMenuScreen menu, int tab,
+                         double now) {
+        if (menu == null) {
+            LOG.error("Auto-test menu tour: the menu closed");
+            tourStep = -1;
+            return;
+        }
+        String name = "minetv-menu-" + (tab + 1) + "-" + TAB_NAMES[tab] + ".png";
+        Screenshot.grab(mc.gameDirectory, name, mc.gameRenderer.mainRenderTarget(), 1,
+                msg -> LOG.info("Auto-test screenshot: {}", msg.getString()));
+        next(now, 1);
+    }
+
+    private static void shot(Minecraft mc, String name) {
+        Screenshot.grab(mc.gameDirectory, name, mc.gameRenderer.mainRenderTarget(), 1,
+                msg -> LOG.info("Auto-test screenshot: {}", msg.getString()));
+    }
+
+    /**
+     * Sets the player's wand selection on the integrated server to the auto-test wall shifted up by {@code dy}
+     * blocks and sends the server's own {@code Selection} packet, as a wand click does.
+     */
+    private void serverSelection(Minecraft mc, int dy) {
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+        UUID player = mc.player.getUUID();
+        int[] b = box;
+        if (server == null) {
+            return;
+        }
+        server.execute(() -> {
+            net.minecraft.server.level.ServerPlayer sp = server.getPlayerList().getPlayer(player);
+            if (sp == null) {
+                return;
+            }
+            var rt = org.chubur.mineTV.platform.fabric.server.ServerBootstrap.runtime();
+            String world = org.chubur.mineTV.platform.fabric.server.ServerRuntime.worldKey(sp.level());
+            var sel = rt.selections().update(player,
+                    s -> s.withPos1(world, new org.chubur.mineTV.protocol.data.BlockPos(b[0], b[1] + dy, b[2]))
+                            .withPos2(world, new org.chubur.mineTV.protocol.data.BlockPos(b[3], b[4] + dy, b[5])));
+            rt.core().sender().send(player, org.chubur.mineTV.server.selection.SelectionManager.packet(sel,
+                    rt.core().config(), rt.core().registry(), world));
+        });
+    }
+
+    private void next(double now, double delay) {
+        tourStep++;
+        tourAt = now + delay;
     }
 
     private int[] box = new int[6];
@@ -119,6 +323,17 @@ public final class AutoTest {
                 return;
             }
             net.minecraft.server.level.ServerLevel level = sp.level();
+            // The save keeps walls of earlier runs (built wherever the player stood): clear the view first.
+            for (int x = b[0] - 12; x <= b[3] + 12; x++) {
+                for (int y = b[1]; y <= b[4] + 6; y++) {
+                    for (int z = b[2] - 12; z <= b[5] + 12; z++) {
+                        BlockPos p = new BlockPos(x, y, z);
+                        if (!level.getBlockState(p).isAir()) {
+                            level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                        }
+                    }
+                }
+            }
             for (int x = b[0]; x <= b[3]; x++) {
                 for (int y = b[1]; y <= b[4]; y++) {
                     for (int z = b[2]; z <= b[5]; z++) {
@@ -145,6 +360,8 @@ public final class AutoTest {
     private PlaybackTarget place(Minecraft mc) {
         Direction look = mc.player.getDirection();
         BlockPos feet = mc.player.blockPosition();
+        mc.player.setYRot(look.toYRot()); // face the wall squarely so the screenshots show the whole picture
+        mc.player.setXRot(0);
         // Screen plane 6 blocks ahead, 8 wide and 5 high, its picture facing the player.
         BlockPos center = feet.relative(look, 6);
         Facing facing = Facing.valueOf(look.getOpposite().name());
@@ -170,6 +387,6 @@ public final class AutoTest {
         // A client-only LOCAL screen: plays from startUs on its own clock, reports nothing.
         return new PlaybackTarget(SCREEN_ID, "autotest", g, FitMode.LETTERBOX, PlaybackMode.LOCAL, PlayState.PLAYING,
                 new UUID(0, 1), url, "autotest", -1, SourceType.DIRECT, 0, startUs, startUs, 1f, false,
-                AudioMode.NORMAL, 64f, true);
+                AudioMode.NORMAL, 64f, true, PlaybackTarget.UNPLANNED);
     }
 }

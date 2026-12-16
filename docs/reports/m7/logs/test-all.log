@@ -1,0 +1,409 @@
+
+> Configure project :
+Fabric Loom: 1.20.2
+
+> Task :compileJava
+> Task :extractFfmpegNatives UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes
+> Task :compileClientJava
+> Task :processClientResources NO-SOURCE
+> Task :clientClasses
+> Task :compileTestJava
+> Task :processTestResources NO-SOURCE
+> Task :testClasses
+
+> Task :test
+
+EngineLeakNetworkTest > openPlayCloseDoesNotGrow() STANDARD_OUT
+    [leak] before: private 230,9 MB, direct buffers 0,1 MB
+    [23:22:50] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 953 ms: video=0 audio=-1 duration=213.0s
+    [23:22:50] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 953 ms: video=-1 audio=0 duration=213.0s
+    [leak] cycle  1: private 233,7 MB, direct buffers 0,1 MB, 31 frames
+    [23:22:52] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=-1 audio=0 duration=213.0s
+    [23:22:52] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle  2: private 228,3 MB, direct buffers 0,1 MB, 57 frames
+    [23:22:56] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=0 audio=-1 duration=213.0s
+    [23:22:56] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=-1 audio=0 duration=213.0s
+    [leak] cycle  3: private 224,1 MB, direct buffers 0,1 MB, 53 frames
+    [23:22:59] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 55 ms: video=0 audio=-1 duration=213.0s
+    [23:22:59] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 55 ms: video=-1 audio=0 duration=213.0s
+    [leak] cycle  4: private 254,7 MB, direct buffers 0,1 MB, 56 frames
+    [23:23:02] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 61 ms: video=-1 audio=0 duration=213.0s
+    [23:23:02] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 62 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle  5: private 245,3 MB, direct buffers 0,1 MB, 58 frames
+    [23:23:05] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 51 ms: video=-1 audio=0 duration=213.0s
+    [23:23:05] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 51 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle  6: private 251,9 MB, direct buffers 0,1 MB, 58 frames
+    [23:23:08] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 51 ms: video=-1 audio=0 duration=213.0s
+    [23:23:08] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 51 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle  7: private 263,0 MB, direct buffers 0,1 MB, 56 frames
+    [23:23:11] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=-1 audio=0 duration=213.0s
+    [23:23:11] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle  8: private 254,5 MB, direct buffers 0,1 MB, 57 frames
+    [23:23:14] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=0 audio=-1 duration=213.0s
+    [23:23:14] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=-1 audio=0 duration=213.0s
+    [leak] cycle  9: private 250,3 MB, direct buffers 0,1 MB, 57 frames
+    [23:23:18] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 52 ms: video=-1 audio=0 duration=213.0s
+    [23:23:18] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 52 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 10: private 251,4 MB, direct buffers 0,1 MB, 61 frames
+    [23:23:21] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=0 audio=-1 duration=213.0s
+    [23:23:21] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=-1 audio=0 duration=213.0s
+    [leak] cycle 11: private 252,4 MB, direct buffers 0,1 MB, 57 frames
+    [23:23:24] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 50 ms: video=0 audio=-1 duration=213.0s
+    [23:23:24] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 50 ms: video=-1 audio=0 duration=213.0s
+    [leak] cycle 12: private 263,0 MB, direct buffers 0,1 MB, 57 frames
+    [23:23:27] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 52 ms: video=0 audio=-1 duration=213.0s
+    [23:23:27] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 52 ms: video=-1 audio=0 duration=213.0s
+    [leak] cycle 13: private 258,0 MB, direct buffers 0,1 MB, 55 frames
+    [23:23:30] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 50 ms: video=-1 audio=0 duration=213.0s
+    [23:23:30] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 50 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 14: private 249,9 MB, direct buffers 0,1 MB, 56 frames
+    [23:23:33] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 51 ms: video=-1 audio=0 duration=213.0s
+    [23:23:33] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 51 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 15: private 255,2 MB, direct buffers 0,1 MB, 58 frames
+    [23:23:37] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=0 audio=-1 duration=213.0s
+    [23:23:37] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 53 ms: video=-1 audio=0 duration=213.0s
+    [leak] cycle 16: private 249,5 MB, direct buffers 0,1 MB, 56 frames
+    [23:23:40] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 50 ms: video=-1 audio=0 duration=213.0s
+    [23:23:40] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 50 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 17: private 263,9 MB, direct buffers 0,1 MB, 57 frames
+    [23:23:43] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 50 ms: video=-1 audio=0 duration=213.0s
+    [23:23:43] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 50 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 18: private 250,9 MB, direct buffers 0,1 MB, 57 frames
+    [23:23:46] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 52 ms: video=0 audio=-1 duration=213.0s
+    [23:23:46] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 52 ms: video=-1 audio=0 duration=213.0s
+    [leak] cycle 19: private 253,8 MB, direct buffers 0,1 MB, 57 frames
+    [23:23:49] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 50 ms: video=-1 audio=0 duration=213.0s
+    [23:23:49] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 50 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 20: private 254,3 MB, direct buffers 0,1 MB, 61 frames
+    [23:23:52] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 49 ms: video=-1 audio=0 duration=213.0s
+    [23:23:52] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 49 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 21: private 246,6 MB, direct buffers 0,1 MB, 57 frames
+    [23:23:56] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 67 ms: video=-1 audio=0 duration=213.0s
+    [23:23:56] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 67 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 22: private 250,4 MB, direct buffers 0,1 MB, 54 frames
+    [23:23:59] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 49 ms: video=-1 audio=0 duration=213.0s
+    [23:23:59] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 49 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 23: private 252,8 MB, direct buffers 0,1 MB, 54 frames
+    [23:24:02] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 49 ms: video=0 audio=-1 duration=213.0s
+    [23:24:02] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 49 ms: video=-1 audio=0 duration=213.0s
+    [leak] cycle 24: private 248,4 MB, direct buffers 0,1 MB, 52 frames
+    [23:24:05] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 82 ms: video=0 audio=-1 duration=213.0s
+    [23:24:05] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 82 ms: video=-1 audio=0 duration=213.0s
+    [leak] cycle 25: private 288,4 MB, direct buffers 0,1 MB, 57 frames
+    [23:24:08] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 67 ms: video=-1 audio=0 duration=213.0s
+    [23:24:08] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 67 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 26: private 251,7 MB, direct buffers 0,1 MB, 55 frames
+    [23:24:11] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 51 ms: video=-1 audio=0 duration=213.0s
+    [23:24:11] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 51 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 27: private 246,1 MB, direct buffers 0,1 MB, 57 frames
+    [23:24:14] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 49 ms: video=-1 audio=0 duration=213.0s
+    [23:24:14] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 49 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 28: private 296,4 MB, direct buffers 0,1 MB, 57 frames
+    [23:24:18] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 49 ms: video=-1 audio=0 duration=213.0s
+    [23:24:18] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 49 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 29: private 285,9 MB, direct buffers 0,1 MB, 57 frames
+    [23:24:21] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 48 ms: video=-1 audio=0 duration=213.0s
+    [23:24:21] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 48 ms: video=0 audio=-1 duration=213.0s
+    [leak] cycle 30: private 288,4 MB, direct buffers 0,1 MB, 61 frames
+    [leak] private bytes after cycle 3: slope +0,86 MB per open/close; direct 0,1 MB
+
+FfmpegPlaybackTest > missingFileFails() STANDARD_OUT
+    [23:24:24] [MineTV demux/WARN]: Playback of /:/definitely/missing.mp4 failed: cannot open: No such file or directory (-2)
+
+HardwareDecodingNetworkTest > youtube1080pDecodesOnTheGpu() STANDARD_OUT
+    [hw] youtube   | 1080p      1920x1080 h264      | d3d11va                              | shown  24.9/s | decoded  24.9/s | dropped    0 ( 0.0%) | CPU  21.3% of one core
+
+HardwareDecodingNetworkTest > twitch1080p60SoftwareAgainstGpu() STANDARD_OUT
+    [hw] Twitch https://www.twitch.tv/anarabdullaev
+    [hw] software  | 1080p60    1920x1080 h264      | software                             | shown  57.7/s | decoded  59.9/s | dropped   64 ( 3.6%) | CPU  43.3% of one core
+    [hw] d3d11va   | 1080p60    1920x1080 h264      | d3d11va                              | shown  58.4/s | decoded  59.9/s | dropped   43 ( 2.4%) | CPU  50.0% of one core
+
+HardwareDecodingNetworkTest > audioOnlyKeepsTheClockAndVideoResumesAtOnce() STANDARD_OUT
+    [23:25:58] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 51 ms: video=-1 audio=0 duration=213.0s
+    [23:25:58] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 51 ms: video=0 audio=-1 duration=213.0s
+    [audio-only] 6 s: clock +5,99 s, decoded 0 frames, shown 9, queued v 3,1 s a 3,0 s
+    [audio-only] video back after 17 ms (clock − frame 14 ms), 200 frames in 8 s
+
+NetworkMediaTest > liveHlsOnTheProgramDateTimeTimeline() STANDARD_OUT
+    [23:26:53] [MineTV demux/INFO]: Opened https://demo.unified-streaming.com/k8s/live/…/live-audio_eng=128000-video=1000000.m3u8 in 719 ms: video=1 audio=0 duration=?s (live, PDT timeline)
+    [net] Live PDT 8 s behind | 720p; first frame PDT 2026-12-15T17:26:46Z, clock vs target -52 ms; start 748 ms, 250 frames, 1280x720, h264+aac, A/V shown−clock frames=249 drop=0 offset mean=+11.8ms max|.|=19.9ms window-p95 median=11.8ms worst=19.9ms
+    [23:27:04] [MineTV demux/INFO]: Opened https://demo.unified-streaming.com/k8s/live/…/live-audio_eng=128000-video=1000000.m3u8 in 249 ms: video=1 audio=0 duration=?s (live, PDT timeline)
+    [net] Live PDT 60 s behind | 720p; first frame PDT 2026-12-15T17:26:04.440Z, clock vs target -49 ms; start 406 ms, 250 frames, 1280x720, h264+aac, A/V shown−clock frames=249 drop=0 offset mean=+11.6ms max|.|=20.0ms window-p95 median=11.5ms worst=20.0ms
+
+NetworkMediaTest > muxQualities() STANDARD_OUT
+    [23:27:15] [MineTV demux/INFO]: Opened https://test-streams.mux.dev/x36xhzz/url_8/193039199_mp4_h264_aac_fhd_7.m3u8 in 314 ms: video=1 audio=0 duration=634.6s
+    [net] Mux x36xhzz quality=auto | variants 720p 184p 288p 480p 1080p → 1080p; start 346 ms, 348 frames, 1920x1080, h264+aac, A/V shown−clock frames=347 drop=11 offset mean=+0.1ms max|.|=8.2ms window-p95 median=4.4ms worst=8.2ms
+    [23:27:21] [MineTV demux/INFO]: Opened https://test-streams.mux.dev/x36xhzz/url_4/193039199_mp4_h264_aac_7.m3u8 in 453 ms: video=1 audio=0 duration=634.6s
+    [net] Mux x36xhzz quality=360p | variants 720p 184p 288p 480p 1080p → 288p; start 460 ms, 180 frames, 512x288, h264+aac, A/V shown−clock frames=179 drop=0 offset mean=+8.6ms max|.|=16.7ms window-p95 median=9.4ms worst=16.7ms
+
+NetworkMediaTest > elephantsDreamLanguages() STANDARD_OUT
+    [23:27:31] [MineTV demux/INFO]: Opened https://playertest.longtailvideo.com/adaptive/elephants_dream_v4/…/b2962000-video.m3u8 in 2688 ms: video=1 audio=-1 duration=648.0s
+    [23:27:31] [MineTV demux (audio)/INFO]: Opened https://playertest.longtailvideo.com/adaptive/elephants_dream_v4/…/b160000-english.m3u8 in 2688 ms: video=-1 audio=0 duration=648.0s
+    [net] Elephants Dream audio=default | 720p, audio English [en]; start 4221 ms, 144 frames, 1280x720, h264+aac, A/V shown−clock frames=143 drop=0 offset mean=+12.6ms max|.|=20.7ms window-p95 median=12.1ms worst=20.7ms
+    [23:27:39] [MineTV demux/INFO]: Opened https://playertest.longtailvideo.com/adaptive/elephants_dream_v4/…/b2962000-video.m3u8 in 174 ms: video=1 audio=-1 duration=648.0s
+    [23:27:40] [MineTV demux (audio)/INFO]: Opened https://playertest.longtailvideo.com/adaptive/elephants_dream_v4/…/b160000-spanish.m3u8 in 1365 ms: video=-1 audio=0 duration=648.0s
+    [net] Elephants Dream audio=sp | 720p, audio Spanish [sp]; start 424 ms, 105 frames, 1280x720, h264+aac, A/V shown−clock frames=104 drop=0 offset mean=+12.1ms max|.|=20.5ms window-p95 median=12.6ms worst=20.5ms
+
+NetworkMediaTest > appleMultiQualityWithAlternateAudio() STANDARD_OUT
+    [net] Apple fMP4: master | 24 variants, 3 audio renditions, 1 subtitle tracks, duration 600 s
+    [23:27:50] [MineTV demux/INFO]: Opened https://devstreaming-cdn.apple.com/videos/streaming/…/prog_index.m3u8 in 3510 ms: video=0 audio=-1 duration=600.0s
+    [23:27:50] [MineTV demux (audio)/INFO]: Opened https://devstreaming-cdn.apple.com/videos/streaming/…/prog_index.m3u8 in 3510 ms: video=-1 audio=0 duration=600.0s
+    [net] Apple fMP4 quality=auto | 1080p60 avc1.64002a, audio aud1/English (separate input); start 3541 ms, 466 frames, 1920x1080, h264+aac, A/V shown−clock frames=465 drop=13 offset mean=+0.0ms max|.|=8.3ms window-p95 median=4.1ms worst=8.3ms
+    [23:28:02] [MineTV demux/INFO]: Opened https://devstreaming-cdn.apple.com/videos/streaming/…/prog_index.m3u8 in 3831 ms: video=0 audio=-1 duration=600.0s
+    [23:28:02] [MineTV demux (audio)/INFO]: Opened https://devstreaming-cdn.apple.com/videos/streaming/…/prog_index.m3u8 in 3831 ms: video=-1 audio=0 duration=600.0s
+    [net] Apple fMP4 quality=480p | 432p avc1.64001e, audio aud1/English (separate input); start 3841 ms, 240 frames, 768x432, h264+aac, A/V shown−clock frames=239 drop=0 offset mean=+7.6ms max|.|=16.5ms window-p95 median=6.9ms worst=16.5ms
+    [23:28:13] [MineTV demux (audio)/INFO]: Opened https://devstreaming-cdn.apple.com/videos/streaming/…/prog_index.m3u8 in 2984 ms: video=-1 audio=0 duration=600.0s
+    [23:28:13] [MineTV demux/INFO]: Opened https://devstreaming-cdn.apple.com/videos/streaming/…/prog_index.m3u8 in 2984 ms: video=0 audio=-1 duration=600.0s
+    [net] Apple fMP4 start at 1:00 | first frame 60016 ms; start 5406 ms, 287 frames, 1920x1080, h264+aac, A/V shown−clock frames=286 drop=13 offset mean=-0.8ms max|.|=47.6ms window-p95 median=4.6ms worst=47.6ms
+
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by com.google.protobuf.UnsafeUtil (file:/~/.gradle/caches/modules-2/files-2.1/com.google.protobuf/protobuf-javalite/4.36.2/c932baa4d773e370af933797cde8e0d8ecaeb052/protobuf-javalite-4.36.2.jar)
+WARNING: Please consider reporting this to the maintainers of class com.google.protobuf.UnsafeUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+
+> Task :test
+
+SwitchStressNetworkTest > candidatesClosedWhileStarting() STANDARD_OUT
+    [23:28:23] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 141 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:23] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 141 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:23] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 175 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:23] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 175 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 0: 1080p closed after 1485 ms in state PLAYING
+    [23:28:24] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 53 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:24] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 53 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 1: 720p closed after 88 ms in state OPENING
+    [23:28:25] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 33 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:25] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 32 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 2: 480p closed after 847 ms in state PLAYING
+    [23:28:25] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 28 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:25] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 28 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 3: 360p closed after 813 ms in state PLAYING
+    [23:28:26] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 18 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:26] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 18 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 4: 240p closed after 254 ms in state PLAYING
+    [23:28:27] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 68 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:27] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 68 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 5: 144p closed after 904 ms in state PLAYING
+    [23:28:27] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 57 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:27] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 57 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 6: 1080p closed after 434 ms in state PLAYING
+    [23:28:28] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 109 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:28] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 109 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 7: 720p closed after 106 ms in state OPENING
+    [23:28:28] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 71 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:28] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 71 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 8: 480p closed after 478 ms in state PLAYING
+    [23:28:28] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 22 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:28] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 22 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 9: 360p closed after 748 ms in state PLAYING
+    [23:28:29] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 15 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:29] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 15 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 10: 240p closed after 1069 ms in state PLAYING
+    [23:28:30] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 47 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:30] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 47 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 11: 144p closed after 973 ms in state PLAYING
+    [23:28:31] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 55 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:31] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 55 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 12: 1080p closed after 817 ms in state PLAYING
+    [23:28:32] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 42 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:32] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 42 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 13: 720p closed after 1263 ms in state PLAYING
+    [23:28:33] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 28 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:33] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 28 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 14: 480p closed after 1062 ms in state PLAYING
+    [23:28:34] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 21 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:34] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 21 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 15: 360p closed after 1234 ms in state PLAYING
+    [23:28:36] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 19 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:36] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 19 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 16: 240p closed after 92 ms in state OPENING
+    [23:28:36] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 16 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:36] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 16 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 17: 144p closed after 762 ms in state PLAYING
+    [23:28:37] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 56 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:37] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 56 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 18: 1080p closed after 96 ms in state OPENING
+    [23:28:37] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 56 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:37] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 56 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 19: 720p closed after 689 ms in state PLAYING
+    [23:28:37] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 30 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:37] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 30 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 20: 480p closed after 1376 ms in state PLAYING
+    [23:28:39] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 35 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:39] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 35 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 21: 360p closed after 332 ms in state PLAYING
+    [23:28:39] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 18 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:39] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 18 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 22: 240p closed after 310 ms in state PLAYING
+    [23:28:39] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 22 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:39] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 22 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 23: 144p closed after 599 ms in state PLAYING
+    [23:28:40] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 55 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:40] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 55 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 24: 1080p closed after 674 ms in state PLAYING
+    [23:28:41] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 40 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:41] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 40 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 25: 720p closed after 959 ms in state PLAYING
+    [23:28:42] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 23 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:42] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 23 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 26: 480p closed after 298 ms in state PLAYING
+    [23:28:42] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 19 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:42] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 19 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 27: 360p closed after 653 ms in state PLAYING
+    [23:28:43] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 18 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:43] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 18 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 28: 240p closed after 1437 ms in state PLAYING
+    [23:28:44] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 16 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:44] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 16 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 29: 144p closed after 302 ms in state PLAYING
+    [23:28:44] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 60 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:44] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 60 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 30: 1080p closed after 205 ms in state PLAYING
+    [23:28:45] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 85 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:45] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 85 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 31: 720p closed after 1354 ms in state PLAYING
+    [23:28:46] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 34 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:46] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 34 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 32: 480p closed after 300 ms in state PLAYING
+    [23:28:46] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 21 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:46] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 21 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 33: 360p closed after 1006 ms in state PLAYING
+    [23:28:47] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 15 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:47] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 15 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 34: 240p closed after 863 ms in state PLAYING
+    [23:28:48] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 17 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:48] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 17 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 35: 144p closed after 1455 ms in state PLAYING
+    [23:28:50] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 54 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:50] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 54 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 36: 1080p closed after 189 ms in state OPENING
+    [23:28:50] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 43 ms: video=0 audio=-1 duration=1541.2s
+    [23:28:50] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 43 ms: video=-1 audio=0 duration=1541.2s
+    [stress] round 37: 720p closed after 1320 ms in state PLAYING
+    [23:28:51] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 27 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:51] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 27 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 38: 480p closed after 75 ms in state OPENING
+    [23:28:51] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 24 ms: video=-1 audio=0 duration=1541.2s
+    [23:28:51] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 24 ms: video=0 audio=-1 duration=1541.2s
+    [stress] round 39: 360p closed after 1334 ms in state PLAYING
+
+TwitchNetworkTest > offlineAndMissingGiveClearErrors() STANDARD_OUT
+    [net] Twitch offline | minetv.error.not_live — twitch is offline
+    [net] Twitch missing VOD | minetv.error.unavailable — Twitch VOD 1 not found
+    [net] Twitch missing clip | minetv.error.unavailable — Twitch clip 'ThisClipDoesNotExistMineTV' not found
+
+TwitchNetworkTest > vod() FAILED
+    org.opentest4j.AssertionFailedError: anarabdullaev has no archive VOD; pass -Dminetv.tw.vod ==> expected: not <null>
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:152)
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+        at app//org.junit.jupiter.api.AssertNotNull.failNull(AssertNotNull.java:49)
+        at app//org.junit.jupiter.api.AssertNotNull.assertNotNull(AssertNotNull.java:35)
+        at app//org.junit.jupiter.api.Assertions.assertNotNull(Assertions.java:312)
+        at app//org.chubur.mineTV.media.TwitchNetworkTest.vod(TwitchNetworkTest.java:111)
+
+TwitchNetworkTest > clip() STANDARD_OUT
+    [net] Twitch clip: resolved | 'anarabdullaev — ааааааа' 49 s, variants [1080p60 720p60 480p 360p], expires in 1199 min
+    [23:29:00] [MineTV demux/INFO]: Opened https://d1ndex63qxojbr.cloudfront.net/nauth/2d1b7053-f902-4cd0-a5e8-ff40e322b0d7/…/index.mp4?… in 1135 ms: video=0 audio=1 duration=49.2s
+    [net] Twitch clip: played | 1080p60; start 1178 ms, 349 frames, 1920x1080, h264+aac, A/V shown−clock frames=348 drop=10 offset mean=-0.2ms max|.|=8.3ms window-p95 median=4.4ms worst=8.3ms
+
+TwitchNetworkTest > liveStream() STANDARD_OUT
+    [net] Twitch live: resolved | 'anarabdullaev — Одеваемся на SLAY /w @ravshann @misolo3 Огр' LIVE, variants [1080p60 (source) 720p60 360p30], expires in 719 min in 4761 ms
+    [23:29:14] [MineTV demux/INFO]: Opened https://aps33.playlist.ttvnw.net/v1/playlist/CvsFoTogLg-8… in 2303 ms: video=1 audio=0 duration=?s (live, PDT timeline)
+    [net] Twitch live: played | 1080p60 (source), first frame PDT 2026-12-15T17:29:06.357Z, clock vs target -84 ms; start 2697 ms, 1159 frames, 1920x1080, h264+aac, A/V shown−clock frames=1158 drop=41 offset mean=-0.1ms max|.|=8.6ms window-p95 median=4.3ms worst=8.6ms
+
+YoutubeNetworkTest > dashAvOffset() STANDARD_OUT
+    [23:29:36] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g0s.googlevideo.com/videoplayback?… in 189 ms: video=-1 audio=0 duration=60.0s
+    [23:29:36] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g0s.googlevideo.com/videoplayback?… in 189 ms: video=0 audio=-1 duration=60.0s
+    [net] YouTube A/V DASH __2KL_YuFYA @5s | 1080p avc1 + opus: content no matching flash/beep (2 flashes, 0 beeps); shown−clock mean +8,1 ms, max 16 ms
+    [23:29:48] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g0s.googlevideo.com/videoplayback?… in 16 ms: video=-1 audio=0 duration=60.0s
+    [23:29:48] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g0s.googlevideo.com/videoplayback?… in 16 ms: video=0 audio=-1 duration=60.0s
+    [net] YouTube A/V DASH __2KL_YuFYA @30s | 1080p avc1 + opus: content no matching flash/beep (2 flashes, 0 beeps); shown−clock mean +8,6 ms, max 16 ms
+    [net] YouTube A/V muxed __2KL_YuFYA | no muxed stream offered
+    [23:30:03] [MineTV demux/INFO]: Opened https://rr2---sn-xaj5u-vnnl.googlevideo.com/videoplayback?… in 243 ms: video=0 audio=-1 duration=600.0s
+    [23:30:03] [MineTV demux (audio)/INFO]: Opened https://rr2---sn-xaj5u-vnnl.googlevideo.com/videoplayback?… in 243 ms: video=-1 audio=0 duration=600.0s
+    [net] YouTube A/V DASH vzgJz6KRTIg @5s | 1080p60 avc1 + opus: content 7 pairs, video−audio median -3,6 ms (min -3,6, max -3,6); shown−clock mean -0,5 ms, max 8 ms
+    [23:30:15] [MineTV demux (audio)/INFO]: Opened https://rr2---sn-xaj5u-vnnl.googlevideo.com/videoplayback?… in 86 ms: video=-1 audio=0 duration=600.0s
+    [23:30:15] [MineTV demux/INFO]: Opened https://rr2---sn-xaj5u-vnnl.googlevideo.com/videoplayback?… in 86 ms: video=0 audio=-1 duration=600.0s
+    [net] YouTube A/V DASH vzgJz6KRTIg @300s | 1080p60 avc1 + opus: content 2 pairs, video−audio median -3,6 ms (min -3,6, max -3,6); shown−clock mean +0,1 ms, max 8 ms
+    [net] YouTube A/V muxed vzgJz6KRTIg | no muxed stream offered
+    [23:30:30] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g0l.googlevideo.com/videoplayback?… in 171 ms: video=-1 audio=0 duration=7200.1s
+    [23:30:30] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g0l.googlevideo.com/videoplayback?… in 171 ms: video=0 audio=-1 duration=7200.1s
+    [net] YouTube A/V DASH 6MqqCTXLTR0 @5s | 1080p60 avc1 + opus: content 5 pairs, video−audio median +1,4 ms (min +1,4, max +1,4); shown−clock mean -0,1 ms, max 8 ms
+    [23:30:42] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g0l.googlevideo.com/videoplayback?… in 23 ms: video=0 audio=-1 duration=7200.1s
+    [23:30:42] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g0l.googlevideo.com/videoplayback?… in 23 ms: video=-1 audio=0 duration=7200.1s
+    [net] YouTube A/V DASH 6MqqCTXLTR0 @3600s | 1080p60 avc1 + opus: content 6 pairs, video−audio median +1,4 ms (min +1,4, max +1,4); shown−clock mean -0,1 ms, max 8 ms
+    [net] YouTube A/V muxed 6MqqCTXLTR0 | no muxed stream offered
+
+YoutubeNetworkTest > subtitlesManualAndAuto() STANDARD_OUT
+    [net] YouTube subtitles | 5 manual + 1 auto WebVTT: en en(auto) de-de ja pt-br es-419
+
+YoutubeNetworkTest > shorts() STANDARD_OUT
+    [23:30:58] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 64 ms: video=-1 audio=0 duration=56.2s
+    [23:30:58] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 64 ms: video=0 audio=-1 duration=56.2s
+    [net] YouTube Shorts | 'Angry Birds in Real Life' 56 s, video [2160p/vp9 2160p/av01 1440p/vp9 1440p/av01 1080p/avc1 1080p/vp9 720p/avc1 720p/vp9 480p/avc1 360p/avc1 360p/vp9 240p/avc1 240p/vp9 144p/avc1], audio [ar:DUBBED:mp4a.40.5 bn:DUBBED:mp4a.40.5 de:DUBBED:mp4a.40.5 es:DUBBED:mp4a.40.5 fr:DUBBED:mp4a.40.5 hi:DUBBED:mp4a.40.5 id:DUBBED:mp4a.40.5 it:DUBBED:mp4a.40.5 ja:DUBBED:mp4a.40.5 ko:DUBBED:mp4a.40.5 ml:DUBBED:mp4a.40.5 pl:DUBBED:mp4a.40.5 pt:DUBBED:mp4a.40.5 ru:DUBBED:mp4a.40.5 ta:DUBBED:mp4a.40.5 te:DUBBED:mp4a.40.5 th:DUBBED:mp4a.40.5 tr:DUBBED:mp4a.40.5 vi:DUBBED:mp4a.40.5 zh:DUBBED:mp4a.40.5 en:ORIGINAL:mp4a.40.5 ar:DUBBED:mp4a.40.2 bn:DUBBED:mp4a.40.2 de:DUBBED:mp4a.40.2 es:DUBBED:mp4a.40.2 fr:DUBBED:mp4a.40.2 hi:DUBBED:mp4a.40.2 id:DUBBED:mp4a.40.2 it:DUBBED:mp4a.40.2 ja:DUBBED:mp4a.40.2 ko:DUBBED:mp4a.40.2 ml:DUBBED:mp4a.40.2 pl:DUBBED:mp4a.40.2 pt:DUBBED:mp4a.40.2 ru:DUBBED:mp4a.40.2 ta:DUBBED:mp4a.40.2 te:DUBBED:mp4a.40.2 th:DUBBED:mp4a.40.2 tr:DUBBED:mp4a.40.2 vi:DUBBED:mp4a.40.2 zh:DUBBED:mp4a.40.2 en:ORIGINAL:mp4a.40.2 ar:DUBBED:opus bn:DUBBED:opus de:DUBBED:opus es:DUBBED:opus fr:DUBBED:opus hi:DUBBED:opus id:DUBBED:opus it:DUBBED:opus ja:DUBBED:opus ko:DUBBED:opus ml:DUBBED:opus pl:DUBBED:opus pt:DUBBED:opus ru:DUBBED:opus ta:DUBBED:opus te:DUBBED:opus th:DUBBED:opus tr:DUBBED:opus vi:DUBBED:opus zh:DUBBED:opus en:ORIGINAL:opus], subtitles 0 manual + 1 auto → 1080x1920; start 102 ms, 180 frames, 1080x1920, h264+opus, A/V shown−clock frames=179 drop=0 offset mean=+7.9ms max|.|=16.6ms window-p95 median=7.0ms worst=16.6ms
+
+YoutubeNetworkTest > streamUrlsServeRanges() STANDARD_OUT
+    [net] YouTube range probe | HTTP 206, 65536 bytes from 1 MB of video
+    [net] YouTube range probe | HTTP 206, 65536 bytes from 1 MB of audio
+
+YoutubeNetworkTest > restrictedAndPrivateGiveClearErrors() STANDARD_OUT
+    [net] YouTube age | minetv.error.age_restricted — Got error LOGIN_REQUIRED: "Sign in to confirm your age"
+    [net] YouTube private | minetv.error.private — This video is private
+
+YoutubeNetworkTest > fourKIsCappedAt1080p() STANDARD_OUT
+    [23:31:08] [MineTV demux/INFO]: Opened https://rr2---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 157 ms: video=0 audio=-1 duration=634.6s
+    [23:31:08] [MineTV demux (audio)/INFO]: Opened https://rr2---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 162 ms: video=-1 audio=0 duration=634.6s
+    [net] YouTube 4K | max variant 2160p → chosen 1080p60 avc1.64002A; start 318 ms, 461 frames, 1920x1080, h264+opus, A/V shown−clock frames=460 drop=18 offset mean=-0.7ms max|.|=8.3ms window-p95 median=4.3ms worst=8.3ms
+
+YoutubeNetworkTest > dubbedAudioTracks() STANDARD_OUT
+    [net] YouTube dubs: resolved | '$456,000 Squid Game In Real Life!' 1541 s, video [1080p/avc1 1080p/vp9 720p/avc1 720p/vp9 480p/avc1 480p/vp9 360p/avc1 360p/vp9 240p/avc1 240p/vp9 144p/avc1 144p/vp9], audio [ar:DUBBED:mp4a.40.5 bn:DUBBED:mp4a.40.5 de:DUBBED:mp4a.40.5 es:DUBBED:mp4a.40.5 fr:DUBBED:mp4a.40.5 hi:DUBBED:mp4a.40.5 id:DUBBED:mp4a.40.5 it:DUBBED:mp4a.40.5 ja:DUBBED:mp4a.40.5 ko:DUBBED:mp4a.40.5 ml:DUBBED:mp4a.40.5 mr:DUBBED:mp4a.40.5 pa:DUBBED:mp4a.40.5 pl:DUBBED:mp4a.40.5 pt:DUBBED:mp4a.40.5 ru:DUBBED:mp4a.40.5 ta:DUBBED:mp4a.40.5 te:DUBBED:mp4a.40.5 th:DUBBED:mp4a.40.5 tr:DUBBED:mp4a.40.5 vi:DUBBED:mp4a.40.5 zh:DUBBED:mp4a.40.5 en-us:ORIGINAL:mp4a.40.5 ar:DUBBED:mp4a.40.2 bn:DUBBED:mp4a.40.2 de:DUBBED:mp4a.40.2 es:DUBBED:mp4a.40.2 fr:DUBBED:mp4a.40.2 hi:DUBBED:mp4a.40.2 id:DUBBED:mp4a.40.2 it:DUBBED:mp4a.40.2 ja:DUBBED:mp4a.40.2 ko:DUBBED:mp4a.40.2 ml:DUBBED:mp4a.40.2 mr:DUBBED:mp4a.40.2 pa:DUBBED:mp4a.40.2 pl:DUBBED:mp4a.40.2 pt:DUBBED:mp4a.40.2 ru:DUBBED:mp4a.40.2 ta:DUBBED:mp4a.40.2 te:DUBBED:mp4a.40.2 th:DUBBED:mp4a.40.2 tr:DUBBED:mp4a.40.2 vi:DUBBED:mp4a.40.2 zh:DUBBED:mp4a.40.2 en-us:ORIGINAL:mp4a.40.2 ar:DUBBED:opus bn:DUBBED:opus de:DUBBED:opus es:DUBBED:opus fr:DUBBED:opus hi:DUBBED:opus id:DUBBED:opus it:DUBBED:opus ja:DUBBED:opus ko:DUBBED:opus ml:DUBBED:opus mr:DUBBED:opus pa:DUBBED:opus pl:DUBBED:opus pt:DUBBED:opus ru:DUBBED:opus ta:DUBBED:opus te:DUBBED:opus th:DUBBED:opus tr:DUBBED:opus vi:DUBBED:opus zh:DUBBED:opus en-us:ORIGINAL:opus], subtitles 17 manual + 1 auto
+    [23:31:18] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 39 ms: video=0 audio=-1 duration=1541.2s
+    [23:31:18] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 39 ms: video=-1 audio=0 duration=1541.2s
+    [net] YouTube dubs audio=default | English (US) original [en-us, ORIGINAL]; start 201 ms, 145 frames, 1280x720, h264+opus, A/V shown−clock frames=144 drop=0 offset mean=+12.2ms max|.|=20.3ms window-p95 median=12.3ms worst=20.3ms
+    [23:31:24] [MineTV demux (audio)/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 39 ms: video=-1 audio=0 duration=1541.2s
+    [23:31:24] [MineTV demux/INFO]: Opened https://rr1---sn-xaj5u-4g06.googlevideo.com/videoplayback?… in 39 ms: video=0 audio=-1 duration=1541.2s
+    [net] YouTube dubs audio=ru | Russian [ru, DUBBED]; start 235 ms, 145 frames, 1280x720, h264+opus, A/V shown−clock frames=144 drop=0 offset mean=+12.9ms max|.|=20.8ms window-p95 median=12.7ms worst=20.8ms
+
+YoutubeNetworkTest > plainVideoDash() STANDARD_OUT
+    [net] YouTube plain: resolved | 'Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)' 213 s, video [2160p/vp9 2160p/av01 1440p/vp9 1440p/av01 1080p/avc1 1080p/vp9 720p/avc1 720p/vp9 480p/avc1 480p/vp9 360p/avc1 360p/vp9 240p/avc1 240p/vp9 144p/avc1 144p/vp9], audio [:UNKNOWN:mp4a.40.5 :UNKNOWN:mp4a.40.2 :UNKNOWN:opus], subtitles 5 manual + 1 auto
+    [23:31:32] [MineTV demux (audio)/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 41 ms: video=-1 audio=0 duration=213.0s
+    [23:31:32] [MineTV demux/INFO]: Opened https://rr3---sn-xaj5u-4g0z.googlevideo.com/videoplayback?… in 41 ms: video=0 audio=-1 duration=213.0s
+    [net] YouTube plain: played | 1080p avc1.640028 + opus (); start 343 ms, 250 frames, 1920x1080, h264+opus, A/V shown−clock frames=249 drop=0 offset mean=+11.9ms max|.|=20.0ms window-p95 median=12.3ms worst=20.0ms
+
+YoutubeNetworkTest > liveStream() STANDARD_OUT
+    [net] YouTube live: resolved | 'christmas lofi radio 🎄 cozy ambience to relax to' LIVE, video [240p/avc1 360p/avc1 480p/avc1 720p/avc1 144p/avc1 1080p/avc1], audio [:UNKNOWN:mp4a.40.5 :UNKNOWN:mp4a.40.2], subtitles 0 manual + 0 auto
+    [23:31:45] [MineTV demux/INFO]: Opened https://manifest.googlevideo.com/api/manifest/…/index.m3u8 in 658 ms: video=0 audio=-1 duration=?s (live, PDT timeline)
+    [23:31:45] [MineTV demux (audio)/INFO]: Opened https://manifest.googlevideo.com/api/manifest/…/index.m3u8 in 946 ms: video=-1 audio=0 duration=?s (live, PDT timeline)
+    [net] YouTube live: played | 1080p + separate audio, first frame PDT 2026-12-15T17:31:37.133Z, clock vs target -120 ms; start 722 ms, 280 frames, 1920x1080, h264+aac, A/V shown−clock frames=279 drop=9 offset mean=+8.4ms max|.|=40.1ms window-p95 median=8.9ms worst=40.1ms
+
+YoutubeNetworkTest > bigPlaylist() STANDARD_OUT
+    [net] YouTube playlist | 'Popular Music Videos': 182 entries in 1428 ms; first 'BELLAKEO (Video Oficial) - Peso Pluma, Anitta'
+
+ClockSyncTest > noOscillationOnceConverged() STANDARD_OUT
+    ClockSync wander over 200 pongs with 25 ms base + 0..40 ms jitter: 15,89 ms
+
+260 tests completed, 1 failed, 2 skipped
+
+> Task :test FAILED
+
+[Incubating] Problems report is available at: file:///<project>/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':test'.
+> There were failing tests. See the report at: file:///<project>/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 9m 18s
+6 actionable tasks: 4 executed, 2 up-to-date

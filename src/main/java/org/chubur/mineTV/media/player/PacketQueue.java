@@ -20,8 +20,8 @@ public final class PacketQueue<T> {
     private record Entry<T>(T item, long ptsUs, long durationUs, int bytes, int serial) {
     }
 
-    /** Result of {@link #take}. */
-    public record Taken<T>(T item, boolean endOfStream, int serial) {
+    /** Result of {@link #take}; {@code ptsUs} is {@link Long#MIN_VALUE} when unknown. */
+    public record Taken<T>(T item, boolean endOfStream, int serial, long ptsUs) {
     }
 
     private final ArrayDeque<Entry<T>> entries = new ArrayDeque<>();
@@ -102,7 +102,7 @@ public final class PacketQueue<T> {
             } else if (e.ptsUs != Long.MIN_VALUE) {
                 firstPts = nextPts();
             }
-            return new Taken<>(e.item, e.item == null, e.serial);
+            return new Taken<>(e.item, e.item == null, e.serial, e.ptsUs);
         } finally {
             lock.unlock();
         }
@@ -183,6 +183,16 @@ public final class PacketQueue<T> {
         lock.lock();
         try {
             return serial;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Discards everything queued without starting a new serial (audio-only mode, not a seek). */
+    public void discardAll() {
+        lock.lock();
+        try {
+            drain();
         } finally {
             lock.unlock();
         }

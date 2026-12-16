@@ -69,6 +69,19 @@ public final class FfmpegLibrary {
         return isBundledPlatform(System.getProperty("os.name", ""), System.getProperty("os.arch", ""));
     }
 
+    private static volatile boolean configuredUsed;
+    private static volatile String configuredFailure;
+
+    /** @return whether the libraries came from the configured {@code ffmpegLibraryPath} */
+    public static boolean usedConfiguredPath() {
+        return configuredUsed;
+    }
+
+    /** @return why the configured {@code ffmpegLibraryPath} could not be used, or null */
+    public static String configuredFailure() {
+        return configuredFailure;
+    }
+
     static boolean isBundledPlatform(String osName, String arch) {
         String os = osName.toLowerCase(Locale.ROOT);
         String a = arch.toLowerCase(Locale.ROOT);
@@ -83,6 +96,28 @@ public final class FfmpegLibrary {
      * @throws UnavailableException when FFmpeg is missing, of the wrong version or fails the layout check
      */
     public static Ffmpeg load(Path extractRoot) throws UnavailableException {
+        return load(extractRoot, "");
+    }
+
+    /**
+     * Loads FFmpeg, trying {@code configuredDir} (client option {@code ffmpegLibraryPath}) first when it is set,
+     * then the bundled DLLs (windows-x86_64) or the system search path.
+     *
+     * @param extractRoot   directory under which bundled DLLs are extracted
+     * @param configuredDir directory with the FFmpeg 8 libraries, or "" for none
+     * @return bound functions
+     * @throws UnavailableException when no source works
+     */
+    public static Ffmpeg load(Path extractRoot, String configuredDir) throws UnavailableException {
+        if (configuredDir != null && !configuredDir.isBlank()) {
+            try {
+                Ffmpeg ff = bind(loadCandidates(System.getProperty("os.name", ""), configuredDir.strip()));
+                configuredUsed = true;
+                return ff;
+            } catch (UnavailableException e) {
+                configuredFailure = e.getMessage();
+            }
+        }
         SymbolLookup lookup;
         if (usesBundled()) {
             lookup = loadDirectory(extract(extractRoot));
@@ -155,9 +190,18 @@ public final class FfmpegLibrary {
             long probesize = fmt.get(JAVA_LONG, FfmpegLayouts.FMT_PROBESIZE);
             int fpsProbe = fmt.get(JAVA_INT, FfmpegLayouts.FMT_FPS_PROBE_SIZE);
             int nbStreams = fmt.get(JAVA_INT, FfmpegLayouts.FMT_NB_STREAMS);
-            if (probesize != 5_000_000L || fpsProbe != -1 || nbStreams != 0) {
+            long pb = fmt.get(JAVA_LONG, FfmpegLayouts.FMT_PB);
+            if (probesize != 5_000_000L || fpsProbe != -1 || nbStreams != 0 || pb != 0) {
                 throw new UnavailableException("AVFormatContext layout mismatch (probesize=" + probesize
                         + ", fps_probe_size=" + fpsProbe + ")");
+            }
+            // the I/O callbacks replaced by FfmpegHttpIo: defaults set, after the ", " dump separator
+            MemorySegment sep = fmt.get(java.lang.foreign.ValueLayout.ADDRESS, FfmpegLayouts.FMT_DUMP_SEPARATOR);
+            long ioOpen = fmt.get(JAVA_LONG, FfmpegLayouts.FMT_IO_OPEN);
+            long ioClose2 = fmt.get(JAVA_LONG, FfmpegLayouts.FMT_IO_CLOSE2);
+            if (sep.equals(MemorySegment.NULL) || !", ".equals(sep.reinterpret(8).getString(0)) || ioOpen == 0
+                    || ioClose2 == 0 || ioOpen == ioClose2) {
+                throw new UnavailableException("AVFormatContext I/O callback layout mismatch");
             }
         } finally {
             ff.formatFreeContext(fmt);
@@ -178,7 +222,8 @@ public final class FfmpegLibrary {
             long pts = pkt.get(JAVA_LONG, FfmpegLayouts.PKT_PTS);
             long dts = pkt.get(JAVA_LONG, FfmpegLayouts.PKT_DTS);
             int size = pkt.get(JAVA_INT, FfmpegLayouts.PKT_SIZE);
-            if (pts != FfmpegLayouts.NOPTS || dts != FfmpegLayouts.NOPTS || size != 0) {
+            long pos = pkt.get(JAVA_LONG, FfmpegLayouts.PKT_POS);
+            if (pts != FfmpegLayouts.NOPTS || dts != FfmpegLayouts.NOPTS || size != 0 || pos != -1) {
                 throw new UnavailableException("AVPacket layout mismatch");
             }
         } finally {
@@ -249,6 +294,19 @@ public final class FfmpegLibrary {
     // ================================================================== system libraries
 
     /** @return candidate file names for one library on an OS, most specific first */
+    /** @return the file names of one library in {@code dir} for this OS (configured directory) */
+    static List<String> directoryCandidates(String osName, String dir, String base, int major) {
+        String os = osName.toLowerCase(Locale.ROOT);
+        String d = dir.replace('\\', '/');
+        d = d.endsWith("/") ? d : d + "/";
+        if (os.contains("mac") || os.contains("darwin")) {
+            return List.of(d + "lib" + base + "." + major + ".dylib", d + "lib" + base + ".dylib");
+        } else if (os.startsWith("windows")) {
+            return List.of(d + base + "-" + major + ".dll");
+        }
+        return List.of(d + "lib" + base + ".so." + major, d + "lib" + base + ".so");
+    }
+
     static List<String> systemCandidates(String osName, String base, int major) {
         String os = osName.toLowerCase(Locale.ROOT);
         List<String> out = new ArrayList<>();
@@ -273,11 +331,18 @@ public final class FfmpegLibrary {
     }
 
     private static SymbolLookup loadSystem(String osName) throws UnavailableException {
+        return loadCandidates(osName, null);
+    }
+
+    /** Loads every library from {@code dir} ({@link #directoryCandidates}) or, when null, the system paths. */
+    private static SymbolLookup loadCandidates(String osName, String dir) throws UnavailableException {
         SymbolLookup combined = null;
         for (int i = 0; i < NAMES.length; i++) {
             SymbolLookup one = null;
             StringBuilder tried = new StringBuilder();
-            for (String candidate : systemCandidates(osName, NAMES[i], MAJORS[i])) {
+            List<String> candidates = dir == null ? systemCandidates(osName, NAMES[i], MAJORS[i])
+                    : directoryCandidates(osName, dir, NAMES[i], MAJORS[i]);
+            for (String candidate : candidates) {
                 try {
                     one = candidate.indexOf('/') >= 0
                             ? SymbolLookup.libraryLookup(Path.of(candidate), Arena.global())
@@ -288,7 +353,7 @@ public final class FfmpegLibrary {
                 }
             }
             if (one == null) {
-                throw new UnavailableException("system FFmpeg 8 library lib" + NAMES[i] + " (major " + MAJORS[i]
+                throw new UnavailableException((dir == null ? "system" : "configured") + " FFmpeg 8 library lib" + NAMES[i] + " (major " + MAJORS[i]
                         + ") not found; tried " + tried);
             }
             combined = combined == null ? one : combined.or(one);

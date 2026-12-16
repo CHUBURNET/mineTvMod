@@ -3,20 +3,18 @@ package org.chubur.mineTV.client.player;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
+import org.chubur.mineTV.client.config.MineTvSettings;
 import org.chubur.mineTV.client.net.ClientSession;
 import org.chubur.mineTV.client.state.ClientScreen;
 import org.chubur.mineTV.protocol.data.PlaybackState;
 import org.chubur.mineTV.protocol.data.QueueItem;
 import org.chubur.mineTV.protocol.data.ScreenData;
 import org.chubur.mineTV.protocol.type.PlayState;
-import org.chubur.mineTV.protocol.type.SourceType;
 import org.chubur.mineTV.render.ScreenGeometry;
 
-/** Derives what each server screen should play from the session state (M4: direct media only). */
+/** Derives what each server screen should play from the session state. */
 public final class ScreenTargets {
 
-    /** Screens farther than this from the camera do not play (M7 replaces this with the real limits). */
-    private static final double MAX_DISTANCE = 96;
 
     private ScreenTargets() {
     }
@@ -50,18 +48,19 @@ public final class ScreenTargets {
                     break;
                 }
             }
-            if (item == null || item.isLive()
-                    || item.sourceType() != SourceType.DIRECT && item.sourceType() != SourceType.UNKNOWN) {
-                continue; // HLS / YouTube / Twitch arrive with the resolvers (M5)
+            if (item == null) {
+                continue;
             }
             ScreenGeometry g = ScreenGeometry.of(d);
-            if (g.distanceSq(camera.x, camera.y, camera.z) > MAX_DISTANCE * MAX_DISTANCE) {
+            // video range or audio range, whichever is larger; ScreenActivity decides what is decoded
+            double max = Math.max(MineTvSettings.config().maxRenderDistance, d.radius());
+            if (g.distanceSq(camera.x, camera.y, camera.z) > max * max) {
                 continue;
             }
             out.add(new PlaybackTarget(d.screenId(), d.name(), g, d.fit(), d.mode(), pb.state(), item.itemId(),
                     item.url(), item.title(), item.durationMs(), item.sourceType(), pb.revision(),
                     pb.anchorPositionMs() * 1000, pb.positionUsAt(serverNowMs), pb.speed(), gamePaused, d.audioMode(),
-                    d.radius(), false));
+                    d.radius(), false, PlaybackTarget.UNPLANNED));
         }
         return out;
     }

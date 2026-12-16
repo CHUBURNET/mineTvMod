@@ -32,6 +32,12 @@ org.chubur.mineTV
 │   └── QueueAssembler           mod-only: client QueueState reassembly
 ├── sync/                        ClockSync (§7 filter), ClockPingSchedule
 ├── media/                       (M3) pure player core, no Minecraft imports — unit-tested with the real DLLs
+│   ├── io/     (M5) HttpSource (JDK HttpClient range reader: 8 MiB bounded chunks, resume, stall watchdog),
+│   │           FfmpegHttpIo (custom AVIOContext + io_open/io_close2: every FFmpeg network read goes through it)
+│   ├── hls/    (M5) HlsPlaylist (master/media parser), LiveHlsFeed (live HLS → one continuous stream, PDT re-timing)
+│   ├── resolve/ (M5) ResolvedMedia, PlaybackPlan (variant/audio choice, decode cap), HlsResolver, Http,
+│   │           ResolverService (2 threads, cache until expiry), ResolveException (minetv.error.* keys),
+│   │           youtube/ (NewPipeExtractor + NewPipeDownloader on the JDK client), twitch/ (GQL + usher, own code)
 │   ├── ffmpeg/ FfmpegLibrary (bundled/system loading, version + layout check), Ffmpeg (FFM downcalls),
 │   │           FfmpegLayouts (struct offsets for FFmpeg 8.1)
 │   └── player/ MediaPlayer (demux/video/audio threads), PacketQueue (time-bounded + Gate), FrameQueue,
@@ -174,10 +180,10 @@ All drawing goes through the Blaze3D abstraction (`com.mojang.blaze3d.systems.*`
 | M2 | Built-in server side (port of the plugin, PLUGIN_PROMPT §3–§11 + MOD_PROMPT §9) | ✅ code + 145 tests; dedicated-server run; in-game check pending |
 | M3 | FFmpeg loading, direct MP4: decode, OpenAL, A/V sync, rendering GL+Vulkan | ✅ |
 | M4 | Server-timeline sync, modes, drift correction, seek, speed, debug overlay | ✅ |
-| M5 | HLS → YouTube → Twitch | ⏳ |
-| M6 | Menu UI, client settings, subtitles, spatial audio, quality/audio switching | ⏳ |
-| M7 | Limits, hw decoding, Sodium/Iris, leak test | ⏳ |
-| M8 | README (ru), THIRD_PARTY_NOTICES | ⏳ |
+| M5 | HLS → YouTube → Twitch | ✅ (accepted) |
+| M6 | Menu UI, client settings, subtitles, spatial audio, quality/audio switching | ✅ (accepted) |
+| M7 | Limits, hw decoding, Sodium/Iris, leak test | ✅ |
+| M8 | README (ru), THIRD_PARTY_NOTICES, keep limits, d3d11va memory, final checks | ✅ (pending review) |
 
 ## 7. Decisions and deviations log
 
@@ -204,7 +210,51 @@ All drawing goes through the Blaze3D abstraction (`com.mojang.blaze3d.systems.*`
 - M4 fix found by the sync test: after `alSourceStop` an OpenAL source is STOPPED, and a STOPPED source reports every queued buffer as processed, also buffers queued later that never played. After the first in-place seek the output unqueued each chunk right after queueing it, never started, and the clock ran at decode speed. `flush` and the underrun path now `alSourceRewind` the source to INITIAL. The unit tests could not catch it (they use `SilentAudioOutput`); the in-game two-client test did.
 - M4: holes in the audio timestamps (forward gaps of 20 ms … 2 s, e.g. the 424 ms hole at each seam of a stream-copied concatenation) are played as silence, so the audio clock stays on the timestamps and with the video; backward jumps and gaps above 2 s are timestamp resets and re-anchor. Before the fix the clock jumped 0.4 s ahead at each seam of the 30-minute test file and compensation needed 10 s to return.
 - M4 test harness: the sync-test clients set `inactivityFpsLimit` to `minimized` (vanilla drops to 30 fps after a minute without input). The Paper plugin stores the wand tag under `custom_data.PublicBukkitValues`, the built-in server at the top level; the test client accepts both.
+- Sync test metric (after M4): drift is evaluated against the timeline at the true server time (one machine, one wall clock), so clock-sync error counts against the ±80 ms target; client B can go through `LatencyProxy` (delay ± jitter per direction, in-order).
 - Client clock for §7 is the monotonic clock (`System.nanoTime()/1e6`), never wall time, so OS clock adjustments cannot cause jumps.
+- **M5, deviation from MOD_PROMPT §3 "FFmpeg HTTP options":** FFmpeg's own HTTP/TLS stack is not used at all. avformat-62.dll from the bytedeco build links OpenSSL 3.5.7 statically; two FFmpeg HTTPS connections on different threads (video + audio input of a DASH pair, or two screens) corrupted the native heap within minutes (0xC0000005 in jvm.dll, 0xC0000374 heap corruption, 0xC0000409, no hs_err; reproduced repeatedly, never with plain HTTP). Every network read now goes through the JDK `HttpClient` (`HttpSource`), handed to FFmpeg as a custom AVIOContext for the top-level input and through `io_open`/`io_close2` for nested resources (HLS playlists, segments, byte ranges from the `offset`/`end_offset` options). What the FFmpeg options were meant to give is kept: browser user agent and per-source headers; reconnect = up to 3 retries resuming at the current byte position; `rw_timeout` = a 15 s stall watchdog; connect timeout 10 s. HLS demuxer options `http_persistent=0` and `http_multiple=0` (persistent mode asserts on a non-FFmpeg AVIOContext). Non-http URLs inside playlists (`data:`, `file:`, encrypted keys) are refused with EPERM.
+- M5: googlevideo throttles open-ended range requests to ~0.75 MB/s; bounded ranges get the full rate (~11.7 MB/s measured). `HttpSource` requests 8 MiB ranges and opens the next one when a range ends. Before: 1080p start 4–5 s and A/V −1.3 s from starved video; after: start 0.2–0.5 s.
+- M5: per-open FFM arenas are confined (closing a shared arena handshakes with every thread and crashed while another input thread sat in an FFmpeg upcall); upcall stubs (read/seek/io_open/io_close2/interrupt) are created once in the global arena and find their object through an id in `opaque`.
+- M5: decoders are opened synchronously on the input thread and shut down before the format context is closed (a decoder used to read `codecpar` of an already closed context).
+- M5: quality steps use the short side of the picture (`VideoVariant.quality()`), so a vertical 1080×1920 Short is "1080p" as on YouTube; the decode cap box is rotated for portrait video.
+- M5: HLS audio choice prefers widely decodable codecs (AAC/Opus/MP3) on a tie (Apple's test stream otherwise picked AC-3).
+- M5: audio start gate: when video and audio both exist, the audio output stays paused after an open or seek until the first video frame of that generation is published (max 3 s). Without it the audio clock ran ahead while a 1080p60 decoder was still catching up and the first ~50 ms of frames were 170–400 ms late.
+- M5: live sync target = `serverNow − liveLatencyTarget` (8 s, `-Dminetv.liveLatencyMs` until the M6 config) on a PDT timeline with an epoch of the previous whole hour; the same DriftController corrects it; without PDT the feed's own continuous time is used.
+- M5: YouTube through NewPipeExtractor (visionOS client streams): video-only adaptive streams + separate audio (all language tracks, ORIGINAL/DUBBED/DESCRIPTIVE), muxed only if nothing adaptive exists; TTML captions rewritten to `fmt=vtt`; expiry from the URL's `expire=`; live through the HLS manifest. Errors map to `minetv.error.{age_restricted, private, region_blocked, members_only, unavailable, not_live, bot_check}`.
+- M5: Twitch is own code in `media.resolve.twitch`: GQL `streamPlaybackAccessToken`/`videoPlaybackAccessToken` (web client id, raw queries), usher master playlists (`supported_codecs=avc1`), clip `playbackAccessToken` + `videoQualities` (signed MP4). Token `authorization.forbidden` → region error; offline channel → `not_live`; usher 403 on a VOD → `members_only`. Ads and `EXT-X-DISCONTINUITY` are played as delivered; no ad blocking.
+- M5: `Hello.capabilities` bits 1 and 2 are always set (both resolvers are in the jar); the playlist size limit comes from `HelloAck.playlistImportLimit`.
+- M5, follow starts (found by the two-client live test): (1) the 3 s start-gate window now counts from the moment the input is open, not from player construction (a 2 s Twitch open used most of it up); (2) in a following start the first audio chunk is held on the audio thread until the video has published its first frame, and audio overtaken by the moving target meanwhile is discarded, so audio no longer starts late by the gate wait; (3) the learned follow lead is measured once the clock advances, not on the frozen head of a queue that has not started. Before: client B joined a live stream 0.55–0.63 s behind and needed 14–16 s at 4 % compensation; after: 3 s.
+- M5, live latency: the shown latency is `max(liveLatencyTarget, 3 × median segment duration)`. YouTube live uses 5 s segments whose newest one ends 1.5–6.1 s before now (measured); at 8 s the feed starved every 3–4 segments (clock −0.6…−0.9 s, re-seeks). The median comes from the playlist read at resolve time (`ResolvedMedia.liveSegmentMs`), so all clients choose the same latency: Twitch (2 s segments) stays at 8 s, YouTube live becomes 15 s. Client-side only, PROTOCOL unchanged.
+- M5: `ScreenTargets` still skipped non-DIRECT and live items (an M4 placeholder); removed — found by the in-game live test.
+- M5: logged URLs drop the query, every path segment between the second and the last, and long segments (YouTube manifest paths carry `/ip/<client IP>/`, Twitch playlist paths carry the token).
+- Sync test: scenario `live` (`-Dminetv.synctest.scenario=live -Dminetv.synctest.liveUrl=<url>`): no media server; A plays the live URL, B joins 20 s later, then 4 × 30 s steady windows. Drift = shown PDT − (true server time − latency), so A−B is the PDT divergence of the two clients.
+- M5 deviations approved by the user: JDK HttpClient instead of FFmpeg's HTTP; live latency `max(liveLatencyTarget, 3 × median segment)`. In M6 the option is labelled as a minimum and `/mtvclient debug` shows the actual latency, the target and the minimum.
+- M6, menu: `MineTvMenuScreen` with five tabs (Player, Queue, Video, Audio, Screen) on 26.2's `TabManager`/`MenuTabBar`. Opened only by the server's `OpenMenu` (Shift + right-click on a screen block sends `OpenMenuRequest`; the client returns FAIL so no use-item packet follows). Every action is a protocol packet; controls the player may not use are disabled with the reason as a tooltip (`ui.MenuRules`, unit-tested). The menu is not a pause screen: in singleplayer a pause would freeze the local players while the integrated server's timeline keeps running.
+- M6, playlist import: a playlist URL in the Player/Queue field asks "Replace / Append / Cancel"; items are sent as `QueueEdit` ADD batches (or REPLACE) up to `HelloAck.playlistImportLimit`.
+- M6, delete: PROTOCOL has no delete packet, so the Screen tab's "Delete screen" asks for confirmation and then runs `mtv delete --screen <uuid>` + `mtv confirm` as commands. PROTOCOL unchanged.
+- M6, personal settings: quality, subtitles, audio track and volume are per player per screen (`screens.json`, keyed by server), applied on `ClientSetting` and from the menu.
+- M6, seamless switch (quality / audio track): a candidate player opens the new plan as a follow start at the current target with gain 0 and its own DriftController; its frames are decoded and dropped. After 3 ticks within the 30 ms dead band it replaces the old player, whose gain ramps to 0 in 50 ms (cross-fade) before it closes 150 ms later. Timeout 20 s → toast, the old player keeps going. **Deviation:** MOD_PROMPT asks to keep the audio running when only the video changes; we replace both inputs and cross-fade the identical audio within ±30 ms instead (simpler, same audible result).
+- M6, subtitles: WebVTT (whole file) and HLS WebVTT for VOD (segments within −10…+60 s of the position, nearest first); text subtitle streams embedded in the media (SRT/ASS/mov_text/WebVTT) are routed from the demuxer. Live HLS subtitles are out of scope. Invisible format characters (Cf/Co/Cn) are stripped — they rendered as hex boxes.
+- M6, audio: SPATIAL places the OpenAL source at the nearest point of the screen (smoothed); NORMAL uses the distance falloff only. Gain = master × MineTV volume (0–100 %) × personal volume (0–200 %) × falloff, clamped to OpenAL's `AL_MAX_GAIN` 2.
+- M6, options: `MineTvOptionsScreen` (`/mtvclient options`, and ModMenu 20.0.5 — the version for 26.2 — as a compile-only, optional dependency). `hardwareDecoding` and `maxActiveScreens` are stored now and applied in M7; `maxRenderDistance`, decode cap and live latency apply at once.
+- M6, wand: the client draws the selection outline (green = valid, red = invalid, with the reason above the hotbar).
+- M6 fix (found by the rapid-switch test): YouTube 240p (426 px wide) corrupted the native heap (`0xC0000374`, the JVM died without hs_err). swscale's vector output runs past `width·4` and past the last row, and `VideoFrame` held exactly `w·h·4` bytes with a `w·4` stride. Pre-existing since M3, it only showed once 240p was chosen. Final fix (after review): frame buffers follow FFmpeg's rules (`FrameLayout`): 64-byte aligned start, stride `FFALIGN(w·4, 64)` as `av_image_fill_linesizes`/`av_image_get_buffer_size` with align 64, `AV_INPUT_BUFFER_PADDING_SIZE` (64) after the last row, and that stride is what `sws_scale` gets. Blaze3D's `writeToTexture` has no row length, so the texture is `stride/4` wide and the quad's `u` is scaled by `w / (stride/4)`; the last column is repeated into the first padding column so linear filtering at the right edge does not pick up stale bytes. Tests: `PlayerLogicTest.frameBuffersFollowFfmpegAlignmentRules` and `FrameScaleTest` (real swscale, yuv420p and nv12, 426×240, 854×480, 1080×1920, 1366×768, 1×1 and downscales, a 4 KiB canary after the buffer stays intact, colours checked), `SwitchStressNetworkTest`. Checked in game at 240p on OpenGL and Vulkan.
+- M6 fix (found by the switch sync test): with separate video and audio inputs, the input that did not fail could overwrite the other's HTTP 403 in `MediaPlayer.httpStatus`, so an expired audio URL was never re-resolved (B sat on a failed player for 25 s). The first 4xx is now kept.
+- M7, hardware decoding: `HardwareDecoder` creates one shared D3D11 device (`av_hwdevice_ctx_create`, type d3d11va) and attaches it to a video decoder whose codec offers `AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX` for it (`avcodec_get_hw_config`); FFmpeg's default `get_format` then picks `AV_PIX_FMT_D3D11`. `hw_device_ctx` has no AVOption, so its offset is derived from `hwaccel_flags` (`av_opt_ptr`) − 8 and verified (`extra_hw_frames` at +4, both pointer slots NULL before opening). Frames are copied to NV12 with `av_hwframe_transfer_data`, then go through the usual `sws_scale` → RGBA. Fallback to software: device creation fails, the codec has no d3d11va config, opening fails (retried in software at once), or a transfer fails while decoding (a software decoder is opened and starts at the next keyframe). The debug overlay shows `d3d11va (GPU)` or `software (<reason>)`.
+- M7, tests: creating a D3D11 device kills Gradle's test worker JVM (0xC0000409 inside `av_hwdevice_ctx_create`) although the same code works in the game, in a plain JVM and in a JVM started by the worker; `HardwareDecodingNetworkTest` therefore runs the GPU cases in a child JVM and parses its `RESULT` line.
+- M7, activity (MOD_PROMPT §6): `ScreenTargets` now keeps screens within max(`maxRenderDistance`, audio radius); `ScreenActivity` builds the camera's view pyramid (`ViewCone`, camera FOV and aspect + 10° margin, screens seen from behind are out) and `ActivityPlanner` decides per screen: VIDEO for the nearest `maxActiveScreens` in view within `maxRenderDistance` (2 s grace after leaving the view); AUDIO_ONLY when within the audio radius, or in view but over the limit (drawn black with "Inactive: screen limit reached"); otherwise OFF — the target is dropped and the player released (decoders, OpenAL source, texture), LOCAL state survives as before and SHARED/BROADCAST position comes from the timeline when it returns.
+- M7, audio-only mode in the engine: video packets are not decoded; the video thread takes them as the audio clock reaches them (so the demuxer keeps its usual 3 s lead instead of reading ahead on audio alone) and keeps those since the last keyframe (limits in M8: `videoResumeKeepMb` 32 MB / `videoResumeKeepSeconds` 10 s). On re-enable it decodes that group at full speed and discards the frames before the clock, so the picture is back in tens of milliseconds; the decoding still starts at a keyframe as §6 requires, it just does not wait for the next one. If no complete group was kept, it starts at the next keyframe.
+- M7 fix (found by the leak test): Fabric's `ClientPlayConnectionEvents.DISCONNECT` runs on the network thread; `closeAll()` released the video textures there, `GlStateManager._deleteTexture` failed off the render thread and `TextureManager.safeClose` only logged a warning — 3 GPU textures per playing screen leaked on every disconnect (≈ 107 MB per world change with 6 screens). `closeAll()` now always runs on the client thread.
+- M7, Iris: a shader pack draws only the pipelines Iris knows; ours (text-shader based) was drawn outside the pack's buffers and vanished under Complementary. `IrisCompat` assigns it through `IrisApi.assignPipeline` (reflection, Iris stays optional) to `EMISSIVE_ENTITIES` — unlit and colour-true at day and night; `BEACON_BEAM` and `ENTITIES` stay invisible, `TEXTURED` is washed out (screenshots in `docs/reports/m7/screenshots/compat-*`). Override for tests: `-Dminetv.irisProgram=<IrisProgram>`.
+- M7, versions for the compatibility runs (test run dirs only, nothing is bundled): Sodium 0.9.4 alone; Iris 1.11.4 (the newest for 26.2) with Sodium 0.9.2 — Sodium 0.9.4 declares `breaks iris <= 1.11.4`. Iris 1.11.4 is OpenGL-only: on the Vulkan backend it aborts the game in `IrisRenderSystem.<clinit>` (`glGetInteger` without a GL context) before MineTV draws anything.
+- M8, keep limits for the instant video return: client settings `videoResumeKeepMb` (32, 0–256) and `videoResumeKeepSeconds` (10, 0–60), in the options screen and `client.json`, passed through `MediaPlayer.Options.resumeKeepBytes/Us`. When the kept packets since the last keyframe exceed either limit (bytes, or pts span from the keyframe), they are freed and the video resumes at the next keyframe, as §6 describes. `MediaPlayer.lastResumeReplayed()` tells which way the last resume went (packets replayed, or −1).
+- M8, d3d11va memory (`HwMemoryProbeTest`, six 1080p h264 decoders, private bytes and the per-adapter "GPU Process Memory" counters): FFmpeg's pool = 4 + 16 refs + `extra_hw_frames` + frame threads; with automatic threads (13) that is 33 surfaces of 1920×1088 per decoder, and the frame threads also held ~1.2 GB more private memory than one thread, growing per open/close cycle (peaks 1.85 → 2.09 → 2.41 GB) — the reported 1–2 GB jumps. Hardware decoders now run one thread (pool 20; 1080p60 still decodes 59.8 fps). Second finding — `hw_frames_ctx` lifetime: after `avcodec_free_context` the pools stayed in video memory (313–385 MB of 6 decoders) because Direct3D 11 defers destruction until the immediate context is flushed and the shared device sees no more work; `HardwareDecoder.releaseDeferred()` calls `ID3D11DeviceContext::Flush` (vtable entry 111) under FFmpeg's device lock after a hardware decoder is freed → 25 MB left. The default device is adapter 0 (the discrete GPU here). `hardwareDecoding` stays off by default (as asked; the tooltip explains that frames are still copied back to RAM, so it does not always save CPU). Diagnostics: `-Dminetv.hw.threads`, `-Dminetv.hw.adapter`, `HwMemoryProbeTest` (`-Dminetv.test.hwmem=true`).
+- M8, leak in screen create/delete cycles (200 cycles in the game, NMT, Windows `HeapSummary`, isolated runs — `docs/reports/m8`): native memory grew 1.37 MB per cycle with no plateau. Not the JVM (NMT flat), not textures, OpenAL or the screen lifecycle (isolated runs flat), and the process heaps — where FFmpeg's `av_malloc`, OpenAL Soft and the JVM's malloc live — show no growth of live allocations. The cause was FFmpeg's automatic frame-thread count (cores + 1 = 13) per software decoder: memory freed by those threads stays in a fragmented C heap. Software video decoding now uses `min(4, cores)` threads (`-Dminetv.video.threads` overrides it): 1080p60 still decodes at 59.9 fps, growth 0.46 MB per cycle over cycles 100–200. That remainder exists only on OpenGL (Vulkan: flat) and lies outside the heaps and the JVM, i.e. in memory the OpenGL driver allocates itself; synthetic texture cycles did not reproduce it, so this attribution is by elimination. Diagnostics added: M7Test `parts` (`-Dminetv.m7.part=texture|audio`, `-Dminetv.m7.uploads`), `-Dminetv.m7.noMedia`, `-Dminetv.m7.nmt` (nmt.csv with private bytes, JVM committed, heap in-use and committed), EngineLeakNetworkTest `-Dminetv.test.nmt`, `-Dminetv.test.leakResolve`, OS handle/thread counts.
+- M8, jar: `THIRD_PARTY_NOTICES.md` is packed into the jar next to `LICENSE_minetv` (the LGPL FFmpeg binaries ship with their notice).
+- M8, Twitch VOD test: the URL comes only from `-Dminetv.tw.vod`; without it the case is skipped (it no longer depends on who is live).
+- M8, reports: `build/m7` → `docs/reports/m7` (CSV, charts and their scripts, screenshots as JPEG q82 26.8 → 2.9 MB, three logs with local paths removed; `.gitignore` keeps `docs/reports/**/*.log`).
+- M8, metadata: `fabric.mod.json` — `GPL-3.0-only`, `environment: *`, depends (fabricloader, fabric-api, minecraft, java ≥ 25, fabric-permissions-api-v0), suggests (sodium, iris, modmenu), empty contact links for the owner to fill.
+- M7, measurement tools: `M7Test` (`-Dminetv.m7=stress|worlds|screens|shots`, CSV per second in `<run dir>/minetv-m7/`), `EngineLeakNetworkTest`, `HardwareDecodingNetworkTest` (Twitch 1080p60 software vs d3d11va), dedicated server run `runServerCheck` with `-Xlog:class+load`.
 
 ## 8. Verification log
 
@@ -275,4 +325,102 @@ All drawing goes through the Blaze3D abstraction (`com.mojang.blaze3d.systems.*`
 
   Whole run: 54 007 frames, 3 dropped, max |drift| after the first 10 s 6.4 ms, 0 seeks, compensation active 2 s of 1803 (the start). A first run showed two 0.4 s jumps at the file's concat seams (audio timestamp holes) and was fixed (§7, gap fill).
 - Debug HUD (`-Dminetv.autotest.debug=true`, Vulkan screenshot): mode/state/revision/speed, source and codecs, decode/render fps, drops, A/V offset, drift (raw/filtered), compensation, seeks and seek latency, clock offset and RTT, buffer levels, position/duration of the screen under the crosshair; "Not looking at a screen" otherwise.
+- **Two clients, B behind a latency proxy** (`-Dminetv.synctest.proxyDelay=150 -Dminetv.synctest.proxyJitter=50`, after the M4 review): `LatencyProxy` delays every TCP chunk in each direction by 150 ± 50 ms (uniform), never reordering (applied: mean 153 ms, max 200 ms one way; RTT ≈ 300 ms). From this run on, the report measures the **true** drift: all processes share one wall clock, so the timeline at the true server time is known and `drift = own drift + (serverNow − wallMs)·speed` includes each client's clock-sync error (the earlier tables used the clients' own view; their clock error was ≤ 12 ms).
+
+| event | A @10 s | B @10 s | A−B @10 s | max \|drift\| A / B after 10 s | max \|A−B\| after 10 s |
+|---|---|---|---|---|---|
+| join (B late) | −2.1 | +11.1 | −13.2 | 3.6 / 13.8 | 16.4 |
+| seek +4 min (to 5:00) | −18.8 | −25.9 | +7.1 | 19.6 / 25.9 | 8.1 |
+| seek back (to 1:00) | −9.5 | −12.9 | +3.4 | 11.4 / 15.2 | 6.0 |
+| seek +5 s | +3.5 | +12.0 | −8.5 | 4.9 / 12.8 | 9.4 |
+| pause | 0.0 | 0.0 | 0.0 | 0.0 / 0.0 | 0.0 |
+| play | −2.1 | +15.4 | −17.5 | 3.1 / 18.0 | 19.7 |
+| speed 1.5 | −9.6 | +48.5 | −61.0 | 12.3 / 52.9 | 65.1 |
+| speed 0.5 | +22.4 | +48.5 | −11.9 | 23.2 / 48.5 | 11.9 |
+| speed 1.0 | +19.3 | +38.3 | −18.9 | 20.9 / 39.2 | 20.2 |
+
+  All events within ±80 ms. B's clock-sync error: mean +17.8 ms, max 38 ms (A: +0.2 / 9 ms); it enters the drift multiplied by the speed (×1.5 → the 52.9 ms). Cause: the vanilla client sends a packet every tick, so with in-order delivery the client→server delay sits near the top of 100…200 ms, while server→client delays spread evenly; the §7 min-RTT choice then picks pings whose pong was fast, i.e. the most asymmetric samples (`(≈175 − ≈100)/2 ≈ +37 ms`). The first 5 samples (2 s cadence) were good; after 8 × 15 s they leave the window. Path asymmetry cannot be measured by any ping scheme; the §7 filter is protocol, so it is unchanged.
 - Bugs found by the in-game tests and fixed: OpenAL source left STOPPED after a flush (clock ran at decode speed after the first in-place seek), pause error up to 80 ms with the old 100 ms paused threshold, audio timestamp holes.
+
+### M5
+- `./gradlew test` with `-Dminetv.test.network=true`: 231 tests, 0 failures (network cases included). New unit tests: HttpSourceTest (bounded chunks, resume, 416/200 handling, stall watchdog), TwitchUrlTest, HttpShortenTest, HlsAndPlanTest (vertical Shorts on the short side, audio codec tie-break, live segment median), PlayerLogicTest (`TimeBase.fromMicros`).
+- Network cases (resolver → plan → engine with a silent real-time clock; A/V = shown frame PTS − master clock):
+
+| case | result |
+|---|---|
+| HLS Apple fMP4 (24 variants, 3 audio renditions, subtitles) | auto → 1080p60 avc1 + separate AAC rendition (AC-3 avoided); start 0.8 s; A/V max 8.3 ms; 480p → 432p; start at 1:00 → first frame 60.000 s |
+| HLS Elephants Dream (alternative audio en/sp) | both tracks play, 720p, A/V max 20.6 ms |
+| HLS Mux (720/184/288/480/1080) | auto → 1080p, start 0.38 s; 360p → 288p |
+| Live HLS with PDT (Unified Streaming) | first frame at the PDT target ±52 ms (8 s and 60 s behind) |
+| YouTube plain | 1080p avc1 + opus, start 0.37 s, A/V max 20 ms |
+| YouTube 4K | 2160p offered → 1080p60 chosen, start 0.34 s |
+| YouTube dubs (MrBeast) | 23 languages; default = en-US ORIGINAL, ru DUBBED plays, start 0.2 s |
+| YouTube subtitles | 5 manual + 1 auto as WebVTT |
+| YouTube Shorts | 1080×1920 decoded at full size (short side = 1080p) |
+| YouTube playlist | 182 entries in 1.2 s |
+| YouTube live | 1080p + separate audio on the PDT timeline |
+| YouTube 18+ / private | `minetv.error.age_restricted` / `minetv.error.private` |
+| Twitch live | 1080p60 (source), start 1.3 s, first frame at the PDT target −86…−133 ms |
+| Twitch VOD | 1080p, start at 60 s → first frame 59.99 s |
+| Twitch clip | 1080p60 signed MP4, start 0.9 s |
+| Twitch offline / missing VOD / missing clip | `not_live` / `unavailable` / `unavailable` |
+
+- YouTube DASH A/V alignment (separate video-only + audio-only inputs; flash vs beep on sync-test videos; no muxed reference is offered by the client NewPipe uses): vzgJz6KRTIg −3.6 ms at 5 s and at 300 s; 6MqqCTXLTR0 +1.4 ms at 5 s and at 3600 s; shown−clock max 8 ms in every run (1080p60).
+- Two clients, live, by PDT (dedicated Fabric server):
+
+| stream | B path | max \|A−B\| after B settled | B @10 s after joining | latency |
+|---|---|---|---|---|
+| Twitch (2 s segments) | direct | 4.0 ms | −0.7 ms | 8 s |
+| YouTube live (5 s segments, separate audio) | 150 ± 50 ms proxy | 16.6 ms | +11.9 ms | 15 s |
+
+- M4 proxy sync test rerun on the final M5 player: all events within ±80 ms, worst |A−B| 44.8 ms (speed 1.5; B's clock-sync error through the proxy, mean +17.9 ms).
+
+### M6
+- `./gradlew test -Dminetv.test.network=true`: 246 tests = 243 passed + 1 failed + 2 skipped (FfmpegPlaybackTest cases that need `-Dminetv.test.media`). The failure was `liveHlsOnTheProgramDateTimeTimeline` (third-party live demo stream starved: 26 frames in 10 s); it passed on two reruns (−325 ms / −50 ms). New tests: SubtitleTest (6), MenuRulesTest (4), ClientConfigTest, PlayerLogicTest (frame buffer layout), SwitchStressNetworkTest.
+- Menu tour (`runClientOpenGL -Dminetv.autotest.server=true -Dminetv.autotest.menu=<playlist> -Dminetv.autotest.rapid=true`, Russian UI): menu opened through `OpenMenuRequest` → server `OpenMenu`; playlist of 182 videos appended with "Добавить"; personal subtitles ru (1598 cues) and 480p chosen in the menu; screenshots `run/screenshots/minetv-menu-1-playback … 6-world.png`, `minetv-selection-1-red/2-green.png`, `minetv-options.png`. Rapid switches 360p → 240p → 144p → 720p 0.5 s apart: each candidate replaced the previous one, the last swapped at −27.0 ms, the client kept running.
+- Single client, SHARED, quality 1080p → 480p from the menu: swap after 1.9 s, candidate −25.6…−26.4 ms, new − old −8.0…−23.9 ms, picture on screen within ±28.2 ms of the timeline for the whole switch (100 ticks traced).
+- Two clients (`./gradlew syncTest -Dminetv.synctest.scenario=switch`, YouTube 0e3GPea1Tyg with 23 dubs, dedicated Fabric server, one client switches while the other keeps playing; report `build/synctest/report-switch-fabric.md`, earlier runs in `build/synctest/archive/m6-switch-run*`):
+
+| event | client | request → swap (s) | candidate drift at swap (ms) | new − old at swap (ms) | max \|drift\| on screen during switch (ms) | max \|A−B\| (ms) |
+|---|---|---|---|---|---|---|
+| quality 480p | B | 1.0 | −28.6 | −26.0 | 28.4 | 20.1 |
+| quality 720p | A | 1.4 | −27.1 | −24.6 | 26.0 | 17.5 |
+| dub es | B | 1.5 | −26.5 | −5.4 | 24.8 | 5.4 |
+| dub ru | A | 1.6 | −26.4 | −9.0 | 24.9 | 8.3 |
+| quality 1080p + original audio | B | 0.3 | −16.6 | −0.6 | 19.3 | 3.0 |
+| original audio | A | 0.4 | −23.3 | −5.5 | 24.7 | 5.6 |
+
+  All switches within ±80 ms (worst 28.4 ms on screen, 25.8 ms at 1 Hz, A−B ≤ 20.1 ms); the previous run on the same build before the 240p fix gave the same picture (worst 30.2 ms).
+
+### M7
+- `./gradlew test -Dminetv.test.network=true`: 260 tests = 257 passed + 1 failed + 2 skipped (FfmpegPlaybackTest cases that need `-Dminetv.test.media`). The failure was a fixture: today's most watched Twitch channel has no archive VOD; `TwitchNetworkTest.vod` with `-Dminetv.tw.vod=<a fps_shaka VOD>` passed (1080p, A/V max 16.7 ms). New: HardwareDecodingNetworkTest (3), EngineLeakNetworkTest, ActivityTest (9).
+- d3d11va (engine, child JVM): YouTube 1080p h264 decoded on the GPU, 24.9 fps, 0 dropped. Audio-only: clock +5.99 s in 6 s, 0 frames decoded, queues 3.1 s / 3.0 s; video back 17 ms after re-enabling.
+- Twitch 1080p60 (fps_shaka live, one screen, game capped at 60 fps, 39 s each):
+
+| decoder | decoded/s | dropped/s | game FPS | CPU (% of one core, whole game) |
+|---|---|---|---|---|
+| software | 60 | 3.6 | 58 | 75 |
+| d3d11va | 60 | 2.9 | 59 | 83 |
+
+  Both decode every frame; the drops are frames the 58–59 fps render loop has no slot for (engine without the game: 2.4 % d3d11va, 3.6 % software).
+- Six screens (YouTube 1080p25 each, OpenGL, `docs/reports/m7/data/stress-*.csv`):
+
+| phase | FPS uncapped (sw / hw) | CPU at 60 fps cap, % of one core (sw / hw) | private bytes MB (hw) |
+|---|---|---|---|
+| no screens | 1014 / 1104 | 83 / 88 | 1922 |
+| 6 × video | 848 / 919 | 212 / 198 | 3696 |
+| limit 4 (2 inactive) | 931 / 957 | 146 / 152 | 3668 |
+| turned away (audio only) | 1107 / 1190 | 78 / 72 | 3656 |
+| 200 blocks away (released) | 913 / 946 | 94 / 105 | 3462 |
+| back, 4 video | 862 / 957 | 171 / 153 | 3202 |
+
+- Leaks (`docs/reports/m7/charts/mem-*.svg|png`): 20 joins/leaves of a world with 6 playing screens — heap after full GC 235–240 MB, textures 3 (the black 1×1), MineTV threads 1, OpenAL sources 0 after every leave; native (private − committed heap) 2.07–2.27 GB from cycle 4 to 20 (before the fix +107 MB per cycle). 50 screen create/delete cycles — heap after GC 249–250 MB, native 1677 → 1761 MB from cycle 5 to 50 (≈ 1.9 MB per cycle); the engine alone: +0.86 MB per open/close, direct buffers back to 0.1 MB. Short +1–2 GB plateaus of private bytes appear only with d3d11va on and go away by themselves (cause found in M8: frame threads of the hardware decoder and D3D11 deferred destruction).
+- Sodium 0.9.4: screens drawn on OpenGL and Vulkan. Iris 1.11.4 + Complementary Reimagined r5.10.1 (OpenGL): visible after `IrisCompat`, bright at night, no flicker between two screenshots 6 s apart.
+- Dedicated Fabric server (`runServerCheck`): 26 350 classes loaded, 157 of MineTV, 0 of `org.chubur.mineTV.client`, `net.minecraft.client`, `com.mojang.blaze3d`, LWJGL OpenGL/OpenAL; FFmpeg classes not loaded.
+
+### M8
+- Keep limits: audio-only 6 s then video on — 32 MB / 10 s: back after 16–35 ms from 17–25 kept packets; 32 MB / 0.2 s (exceeded): kept packets dropped, back after 573–591 ms at the next keyframe. Unit tests for the limit check and the config clamps.
+- d3d11va memory (`HwMemoryProbeTest`, 6 × 1080p h264): before — pool 33 surfaces, private peak 1845 → 2093 → 2407 MB over 3 cycles, 313 MB of video memory kept after closing; after (1 thread + `Flush`) — pool 20, peak 982–1304 MB over 5 cycles, 25 MB of video memory after closing. Twitch 1080p60: software 59.9 fps decoded / 3.0–3.7 % dropped, d3d11va 59.8 fps / 3.1–3.4 %.
+- 200 screen create/delete cycles (`docs/reports/m8/charts/leak-200.svg`): native memory at cycles 20/100/200 — before 1350/1478/1602 MB, after 1305/1407/1432 MB; heap after GC 249–256 MB; threads, textures, OpenAL sources and direct buffers back to the idle values after every deletion. Vulkan, 100 cycles: flat (994–1025 MB).
+- `./gradlew test -Dminetv.test.network=true`: 263 = 260 passed + 3 skipped (two need `-Dminetv.test.media`, `HwMemoryProbeTest` needs `-Dminetv.test.hwmem`); one Twitch connect timeout passed on a rerun.
+- Clean tree (the 288 files `git ls-files --cached --others --exclude-standard` lists, copied to an empty folder): `./gradlew build` successful in 1 min 5 s, 263 tests (236 passed, 27 network tests skipped); the jar carries the 7 nested jars, the 7 FFmpeg DLLs, `LICENSE_minetv` and `THIRD_PARTY_NOTICES.md`. Client from that tree: FFmpeg 8.1.2 from the jar in 222 ms, 5 screen cycles with a picture. Dedicated server from that tree: `Done` in 0.87 s, 26 940 classes, 155 of MineTV, 0 of the client packages, Blaze3D or LWJGL OpenGL/OpenAL.

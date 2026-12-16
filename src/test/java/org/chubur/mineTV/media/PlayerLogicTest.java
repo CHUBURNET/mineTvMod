@@ -15,7 +15,9 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.chubur.mineTV.media.player.AudioOutput;
 import org.chubur.mineTV.media.player.AvSyncStats;
 import org.chubur.mineTV.media.player.ChunkTimeline;
+import org.chubur.mineTV.media.player.FrameLayout;
 import org.chubur.mineTV.media.player.FrameQueue;
+import org.chubur.mineTV.media.player.MediaPlayer;
 import org.chubur.mineTV.media.player.PacketQueue;
 import org.chubur.mineTV.media.player.SilentAudioOutput;
 import org.chubur.mineTV.media.player.SmoothedClock;
@@ -318,5 +320,66 @@ class PlayerLogicTest {
         assertEquals(0, TimeBase.toMicros(5, 1, 0));
         // overflow path
         assertEquals(9.2e12, (double) TimeBase.toMicros(9_200_000_000_000_000L, 1, 1_000_000_000), 1e3);
+    }
+
+    @Test
+    void timeBaseInverse() {
+        assertEquals(90_000, TimeBase.fromMicros(1_000_000, 1, 90_000));
+        assertEquals(1001, TimeBase.fromMicros(33_367, 1, 30_000));
+        assertEquals(-1024, TimeBase.fromMicros(-23_220, 1, 44_100));
+        assertEquals(0, TimeBase.fromMicros(5, 0, 1));
+        // live PDT timeline: 2 h of µs in a 90 kHz base, and round trips
+        assertEquals(648_000_000L, TimeBase.fromMicros(7_200_000_000L, 1, 90_000));
+        for (long ts : new long[] {0, 1, 12_345_678, 648_000_123L, -77}) {
+            assertEquals(ts, TimeBase.fromMicros(TimeBase.toMicros(ts, 1, 90_000), 1, 90_000));
+        }
+        // overflow path
+        assertEquals(1e16, (double) TimeBase.fromMicros(10_000_000_000_000L, 1, 1_000_000_000), 1e3);
+    }
+
+    /** Odd widths and widths that are not a multiple of the vector size, a portrait and a 1×1 picture. */
+    static final int[][] ODD_SIZES = {{426, 240}, {854, 480}, {1080, 1920}, {1366, 768}, {1, 1}};
+
+    @Test
+    void frameBuffersFollowFfmpegAlignmentRules() throws Exception {
+        FrameQueue q = new FrameQueue(2);
+        for (int[] size : ODD_SIZES) {
+            int w = size[0];
+            int h = size[1];
+            FrameLayout l = FrameLayout.rgba(w, h);
+            String what = w + "x" + h;
+            assertEquals(0, l.stride() % 64, what + ": stride aligned to 64");
+            assertTrue(l.stride() >= w * 4 && l.stride() < w * 4 + 64, what + ": smallest aligned stride");
+            assertEquals(l.stride() * h, l.imageBytes(), what + ": av_image_get_buffer_size(align 64)");
+            assertEquals(l.imageBytes() + 64, l.bufferBytes(), what + ": AV_INPUT_BUFFER_PADDING_SIZE after the rows");
+            VideoFrame f = q.acquire(w, h);
+            assertEquals(l, f.layout());
+            ByteBuffer px = f.pixels();
+            assertEquals(0, px.position());
+            assertEquals(l.imageBytes(), px.limit(), what + ": the renderer gets the rows with their stride");
+            assertEquals(l.bufferBytes(), px.capacity(), what + ": padding is part of the buffer");
+            assertEquals(0, java.lang.foreign.MemorySegment.ofBuffer(px).address() % 64, what + ": buffer start aligned");
+            q.recycle(f);
+        }
+        assertEquals(1728, FrameLayout.rgba(426, 240).stride(), "426·4 = 1704 rounds up to 1728");
+        assertEquals(64, FrameLayout.rgba(1, 1).stride(), "a 1-pixel row still takes 64 bytes");
+        assertEquals(5504, FrameLayout.rgba(1366, 768).stride(), "1366·4 = 5464 rounds up to 5504");
+    }
+
+    @Test
+    void audioOnlyKeepLimits() {
+        long mb32 = MediaPlayer.Options.DEFAULT_RESUME_KEEP_BYTES;
+        long s10 = MediaPlayer.Options.DEFAULT_RESUME_KEEP_US;
+        assertEquals(32L << 20, mb32);
+        assertEquals(10_000_000L, s10);
+        assertFalse(MediaPlayer.keepLimitExceeded(mb32, 0, s10, mb32, s10), "exactly at both limits is kept");
+        assertTrue(MediaPlayer.keepLimitExceeded(mb32 + 1, 0, 1_000_000, mb32, s10), "over the size");
+        assertTrue(MediaPlayer.keepLimitExceeded(1 << 20, 5_000_000, 15_000_001, mb32, s10), "over the duration");
+        assertFalse(MediaPlayer.keepLimitExceeded(1 << 20, Long.MIN_VALUE, 99_000_000, mb32, s10),
+                "unknown start pts: only the size counts");
+        assertTrue(MediaPlayer.keepLimitExceeded(1, 0, 0, 0, s10), "0 MB keeps nothing");
+        MediaPlayer.Options o = MediaPlayer.Options.defaults(0, false, 1.0).withResumeKeep(-1, 3_000_000);
+        assertEquals(0, o.resumeKeepBytes());
+        assertEquals(3_000_000, o.resumeKeepUs());
     }
 }

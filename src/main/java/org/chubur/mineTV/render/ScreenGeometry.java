@@ -70,14 +70,19 @@ public record ScreenGeometry(double ox, double oy, double oz,
                 oz + rz * s * width + uz * t * height + nz * offset};
     }
 
-    /** @return squared distance from a point to the nearest point of the picture rectangle */
-    public double distanceSq(double x, double y, double z) {
+    /** @return the point of the picture rectangle nearest to {@code x, y, z} (world coordinates) */
+    public double[] nearestPoint(double x, double y, double z) {
         double dx = x - ox;
         double dy = y - oy;
         double dz = z - oz;
         double s = Math.clamp((dx * rx + dy * ry + dz * rz) / width, 0, 1);
         double t = Math.clamp((dx * ux + dy * uy + dz * uz) / height, 0, 1);
-        double[] p = point(s, t, 0);
+        return point(s, t, 0);
+    }
+
+    /** @return squared distance from a point to the nearest point of the picture rectangle */
+    public double distanceSq(double x, double y, double z) {
+        double[] p = nearestPoint(x, y, z);
         double ex = x - p[0];
         double ey = y - p[1];
         double ez = z - p[2];
