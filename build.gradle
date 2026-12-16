@@ -1,0 +1,243 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20-SNAPSHOT'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+// M3 auto-test (PLAN.md §8): ./gradlew runClientOpenGL -Dminetv.autotest=<file or URL> [-Dminetv.autotest.world=<save>]
+// plays the media on a client-only screen in that world, logs A/V statistics, screenshots and quits.
+def autoTestArgs = { run ->
+    def media = System.getProperty("minetv.autotest")
+    if (media) {
+        run.vmArg "-Dminetv.autotest=${media}"
+        ["minetv.autotest.seconds", "minetv.autotest.shot", "minetv.autotest.gain", "minetv.autotest.start",
+                "minetv.autotest.server", "minetv.autotest.debug"].each { key ->
+            def value = System.getProperty(key)
+            if (value) {
+                run.vmArg "-D${key}=${value}"
+            }
+        }
+        if (!System.getProperty("minetv.autotest.gain")) {
+            run.vmArg "-Dminetv.autotest.gain=0.1"
+        }
+        run.programArgs "--quickPlaySingleplayer", System.getProperty("minetv.autotest.world", "mtvtest")
+    }
+}
+
+def syncTestPort = System.getProperty("minetv.synctest.port", "25577")
+
+loom {
+    splitEnvironmentSourceSets()
+
+    runs {
+        // Same client, forced graphics backend (26.2 launch argument --graphicsBackend), for M3 verification.
+        clientOpenGL {
+            inherit client
+            name "Minecraft Client (OpenGL)"
+            programArgs "--graphicsBackend", "opengl"
+            vmArg "--enable-native-access=ALL-UNNAMED"
+            autoTestArgs(it)
+        }
+        clientVulkan {
+            inherit client
+            name "Minecraft Client (Vulkan)"
+            programArgs "--graphicsBackend", "vulkan"
+            vmArg "--enable-native-access=ALL-UNNAMED"
+            autoTestArgs(it)
+        }
+
+        // M4 two-client sync test (./gradlew syncTest): launched by the orchestrator, not from the IDE.
+        syncServer {
+            server()
+            name "MineTV sync test server"
+            runDir "run/syncserver"
+            ideConfigGenerated false
+        }
+        syncClientA {
+            client()
+            name "MineTV sync test client A"
+            runDir "run/syncA"
+            ideConfigGenerated false
+            vmArg "--enable-native-access=ALL-UNNAMED"
+            programArgs "--username", "SyncA", "--quickPlayMultiplayer", "localhost:${syncTestPort}"
+        }
+        syncClientB {
+            client()
+            name "MineTV sync test client B"
+            runDir "run/syncB"
+            ideConfigGenerated false
+            vmArg "--enable-native-access=ALL-UNNAMED"
+            programArgs "--username", "SyncB", "--quickPlayMultiplayer", "localhost:${syncTestPort}"
+        }
+    }
+
+    mods {
+        "minetv" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+configurations {
+    // FFmpeg DLLs for windows-x86_64 only; JNI glue and unused libraries are not copied.
+    ffmpegWindows { transitive = false }
+}
+
+dependencies {
+    ffmpegWindows "org.bytedeco:ffmpeg:${project.ffmpeg_natives_version}:windows-x86_64@jar"
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // LuckPerms (and other providers) through the de-facto Fabric permissions API; bundled (jar-in-jar).
+    implementation "me.lucko:fabric-permissions-api:${project.fabric_permissions_api_version}"
+    include "me.lucko:fabric-permissions-api:${project.fabric_permissions_api_version}"
+
+    testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+def ffmpegNativesDir = layout.buildDirectory.dir("generated/ffmpeg-natives")
+def extractFfmpegNatives = tasks.register("extractFfmpegNatives", Sync) {
+    from({ zipTree(configurations.ffmpegWindows.singleFile) }) {
+        include "org/bytedeco/ffmpeg/windows-x86_64/avutil-*.dll"
+        include "org/bytedeco/ffmpeg/windows-x86_64/swresample-*.dll"
+        include "org/bytedeco/ffmpeg/windows-x86_64/swscale-*.dll"
+        include "org/bytedeco/ffmpeg/windows-x86_64/avcodec-*.dll"
+        include "org/bytedeco/ffmpeg/windows-x86_64/avformat-*.dll"
+        include "org/bytedeco/ffmpeg/windows-x86_64/avfilter-*.dll"
+        include "org/bytedeco/ffmpeg/windows-x86_64/libwinpthread-*.dll"
+        eachFile { it.path = "natives/windows-x86_64/" + it.name }
+        includeEmptyDirs = false
+    }
+    into ffmpegNativesDir
+}
+sourceSets.main.resources.srcDir(ffmpegNativesDir)
+tasks.named("processResources") { dependsOn extractFfmpegNatives }
+tasks.matching { it.name == "sourcesJar" }.configureEach {
+    dependsOn extractFfmpegNatives
+    exclude "natives/**" // binaries, not sources
+}
+
+processResources {
+    inputs.property "version", project.version
+    inputs.property "minecraft_version", project.minecraft_version
+    inputs.property "loader_version", project.loader_version
+    filteringCharset "UTF-8"
+
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version,
+                "minecraft_version": project.minecraft_version,
+                "loader_version": project.loader_version
+    }
+}
+
+def targetJavaVersion = 25
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = "UTF-8"
+    it.options.release.set(targetJavaVersion)
+}
+
+java {
+    def javaVersion = JavaVersion.toVersion(targetJavaVersion)
+    if (JavaVersion.current() < javaVersion) {
+        toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
+    }
+    withSourcesJar()
+}
+
+test {
+    useJUnitPlatform()
+    dependsOn extractFfmpegNatives
+    systemProperty "minetv.test.natives", ffmpegNativesDir.get().asFile.absolutePath + "/natives/windows-x86_64"
+    systemProperty "minetv.test.media", System.getProperty("minetv.test.media", "")
+    jvmArgs "--enable-native-access=ALL-UNNAMED"
+    testLogging {
+        events "failed", "standard_out"
+        exceptionFormat "full"
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// M4 two-client sync test (PLAN.md §8):
+//   ./gradlew syncTest -Dminetv.synctest.media=<mp4> [-Dminetv.synctest.scenario=default|long]
+//       [-Dminetv.synctest.minutes=30] [-Dminetv.synctest.server=fabric|paper
+//        -Dminetv.synctest.paperJar=<paper.jar> -Dminetv.synctest.pluginJar=<MineTV plugin jar>]
+// prepareSyncLaunch writes the exact command lines of the three Loom runs (classpath arg file, JVM args, main
+// class, program args, run dir); the orchestrator starts them as separate processes and drives the server console.
+sourceSets {
+    synctest {
+        java.srcDir "src/synctest/java"
+    }
+}
+
+def syncLaunchDir = layout.buildDirectory.dir("synctest/launch")
+def syncRuns = ["runSyncServer", "runSyncClientA", "runSyncClientB"]
+
+tasks.register("prepareSyncLaunch") {
+    group = "verification"
+    description = "Writes the launch command lines of the sync-test server and clients"
+    dependsOn "clientClasses", "classes", "configureClientLaunch", "configureLaunch"
+    doLast {
+        def dir = syncLaunchDir.get().asFile
+        dir.mkdirs()
+        syncRuns.each { name ->
+            def t = tasks.getByName(name)
+            if (t.useArgFile.get()) {
+                t.writeArgFile()
+            }
+            def lines = []
+            lines << "java=" + t.javaLauncher.get().executablePath.asFile.absolutePath
+            lines << "dir=" + t.internalRunDir.get().asFile.absolutePath
+            t.allJvmArgs.each { lines << "jvm=" + it }
+            if (!t.useArgFile.get()) {
+                lines << "jvm=-cp"
+                lines << "jvm=" + t.internalClasspath.asPath
+            }
+            lines << "main=" + t.mainClass.get()
+            t.args.each { lines << "arg=" + it }
+            t.argumentProviders.each { p -> p.asArguments().each { lines << "arg=" + it } }
+            new File(dir, name.substring(3, 4).toLowerCase() + name.substring(4) + ".launch")
+                    .setText(lines.join("\n") + "\n", "UTF-8")
+        }
+    }
+}
+
+tasks.register("syncTest", JavaExec) {
+    group = "verification"
+    description = "Two clients + dedicated server: drift to the server timeline after join/seek/pause/speed"
+    dependsOn "prepareSyncLaunch"
+    classpath = sourceSets.synctest.runtimeClasspath
+    mainClass = "org.chubur.mineTV.synctest.SyncOrchestrator"
+    workingDir = projectDir
+    def a = ["--launch", syncLaunchDir.get().asFile.absolutePath,
+             "--media", System.getProperty("minetv.synctest.media", ""),
+             "--scenario", System.getProperty("minetv.synctest.scenario", "default"),
+             "--minutes", System.getProperty("minetv.synctest.minutes", "30"),
+             "--server", System.getProperty("minetv.synctest.server", "fabric"),
+             "--port", syncTestPort,
+             "--out", layout.buildDirectory.dir("synctest").get().asFile.absolutePath]
+    if (System.getProperty("minetv.synctest.paperJar")) {
+        a += ["--paper-jar", System.getProperty("minetv.synctest.paperJar"),
+              "--plugin-jar", System.getProperty("minetv.synctest.pluginJar", "")]
+    }
+    args = a
+    ignoreExitValue = false
+}
+
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.archives_base_name}" }
+    }
+}
