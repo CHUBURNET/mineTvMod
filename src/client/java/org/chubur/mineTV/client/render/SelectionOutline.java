@@ -12,8 +12,8 @@ import org.joml.Vector3f;
 
 /**
  * The wand selection outline (MOD_PROMPT §6, PROTOCOL.md §10.1): the box spanned by both points, or the block
- * of the one point that is set; green when the server reports it valid, red otherwise (the problem text is
- * shown on the HUD by {@link org.chubur.mineTV.client.debug.DebugOverlay}).
+ * of the one point that is set; green when the server reports it valid, red otherwise. No text for any problem
+ * (PROTOCOL.md §10.1, v2): the server shows the reason itself, with details such as the maximum size.
  */
 public final class SelectionOutline {
 

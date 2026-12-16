@@ -224,7 +224,7 @@ This section does not change the wire format by itself; §11 lists the v2 change
 | `minetv.selection.limit_reached` | (chat only) the player's screen limit is reached |
 | `minetv.selection.not_loaded` | (chat only) the area is not loaded |
 
-`Selection.valid` covers only the geometric checks: completeness, world, thickness, size and overlap. Block materials and the player's limit are checked by `/mtv create`. The mod draws the outline green when `valid` is true, and red with the translated `problem` when it is false.
+`Selection.valid` covers only the geometric checks: completeness, world, thickness, size and overlap. Block materials and the player's limit are checked by `/mtv create`. The mod draws the outline green when `valid` is true and red when it is false, **without any text** (v2). The server itself shows the reason to every player, with details such as the maximum size, in the action bar or chat. `problem` stays in the packet for the debug overlay and logs.
 
 Adding a key means appending a row here in both projects. A client that receives an unknown key shows the key itself.
 
@@ -264,6 +264,7 @@ v2 is not wire-compatible with v1: a v1 client gets the "outdated mod" message (
 ### 11.1 Screen rotation
 
 - `ScreenData.rotation` (`Byte`, 0..3) turns the picture in quarter turns clockwise, as seen by a viewer looking at the `facing` side. Values outside 0..3 are rejected with `minetv.denied.invalid_value`.
+- Rotation 0 on a horizontal screen (`facing` UP or DOWN): the picture's top edge points **north** (−Z). Each step turns it 90° clockwise as seen from the `facing` side: for UP the top goes N → E → S → W, for DOWN (seen from below, mirrored) N → W → S → E. This matches a vanilla item frame on the floor.
 - With rotation 1 or 3 the picture's width runs along the screen's height, so the fit mode works with the swapped aspect ratio.
 - Default at creation: vertical screens get 0 (picture top = up). Horizontal screens get the rotation for which the picture's top edge points away from the creator, along the horizontal direction the creator was looking (yaw rounded to the nearest of N/E/S/W), so the creator reads it upright from where they stood.
 - `SET_ROTATION` needs `CAN_EDIT_SETTINGS`. Command: `/mtv rotate [0|90|180|270]`; without an argument it turns 90° clockwise. A change sends `ScreenFull`.

@@ -53,8 +53,8 @@ public final class DebugOverlay {
     }
 
     /**
-     * HUD element callback. An invalid wand selection is reported only by the server's detailed
-     * action-bar message (with the size limits), as the plugin does, so it is not drawn here again.
+     * HUD element callback. An invalid wand selection is reported to players only by the server's detailed
+     * message (PROTOCOL.md §10.1); this panel adds the raw {@code Selection.problem} key for debugging.
      */
     public void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         if (!enabled) {
@@ -66,8 +66,14 @@ public final class DebugOverlay {
         }
         Font font = mc.font;
         UUID id = lookedAt(mc);
-        List<String> lines = id == null ? List.of(Component.translatable("minetv.debug.no_screen").getString())
-                : players.debugLines(id, MineTVClient.session());
+        var session = MineTVClient.session();
+        List<String> lines = new java.util.ArrayList<>(id == null
+                ? List.of(Component.translatable("minetv.debug.no_screen").getString())
+                : players.debugLines(id, session));
+        var sel = session == null ? null : session.selection();
+        if (sel != null && !sel.valid() && !sel.problem().isEmpty()) {
+            lines.add("selection: " + sel.problem());
+        }
         int y = 4;
         for (String line : lines) {
             int w = font.width(line);
