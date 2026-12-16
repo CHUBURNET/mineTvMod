@@ -300,6 +300,66 @@ class ClarificationsTest {
     }
 
     @Test
+    void loopOneRestartsOnlyAtTheNaturalEndManualMovesRemove() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        server.core().screens().setLoop(Actor.CONSOLE, s, LoopMode.ONE);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1,
+                items(10_000, "https://a.com/1", "https://a.com/2", "https://a.com/3", "https://a.com/4")));
+
+        // natural end: the item restarts and stays
+        UUID first = s.currentItem();
+        server.advance(10_000);
+        server.tick();
+        assertEquals(first, s.currentItem());
+        assertEquals(4, s.queue().size());
+
+        // manual NEXT under ONE: removed as with NONE
+        assertTrue(server.core().engine().next(Actor.CONSOLE, s).success());
+        assertEquals(List.of("https://a.com/2", "https://a.com/3", "https://a.com/4"), urls(s));
+        assertEquals("https://a.com/2", s.currentQueueItem().url());
+
+        // manual JUMP_TO under ONE: only the playing item is removed
+        assertTrue(server.core().engine().jump(Actor.CONSOLE, s, 2).success());
+        assertEquals(List.of("https://a.com/3", "https://a.com/4"), urls(s));
+        assertEquals("https://a.com/4", s.currentQueueItem().url());
+        assertEquals(LoopMode.ONE, s.loop());
+    }
+
+    @Test
+    void prevWhileNothingPlaysIsDenied() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        server.core().screens().setAutoplay(Actor.CONSOLE, s, false);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(10_000, "https://a.com/1")));
+        assertNull(s.currentItem());
+        owner.send(C2SPacket.Control.simple(s.id(), ControlAction.PREV));
+        assertEquals(ReasonKeys.NOTHING_PLAYING, owner.last(S2CPacket.Denied.class).reasonTranslationKey());
+    }
+
+    @Test
+    void endWithoutLoopContinuesWithItemsLeftBeforeTheLastOne() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1,
+                items(10_000, "https://a.com/1", "https://a.com/2", "https://a.com/3")));
+        owner.send(C2SPacket.Control.jumpTo(s.id(), 2)); // 1 leaves, 2 stays before 3
+        assertEquals(List.of("https://a.com/2", "https://a.com/3"), urls(s));
+        server.advance(10_000);
+        server.tick();
+        assertEquals(List.of("https://a.com/2"), urls(s));
+        assertEquals("https://a.com/2", s.currentQueueItem().url(), "continues with index 0");
+        assertEquals(0, s.queueIndex());
+        server.advance(10_000);
+        server.tick();
+        assertEquals(PlayState.IDLE, s.state(), "IDLE only when the queue is empty");
+        assertTrue(s.queue().isEmpty());
+    }
+
+    @Test
     void shufflePicksAmongTheOthers() {
         FakeServer server = new FakeServer();
         FakeClient owner = server.joinModded("Owner", 0, 64, 0);

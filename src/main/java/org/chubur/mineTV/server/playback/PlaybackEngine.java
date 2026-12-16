@@ -143,8 +143,10 @@ public final class PlaybackEngine {
 
     /**
      * Takes the current item out of the way before the screen moves forward from it (PROTOCOL.md
-     * §11.3): removed with {@code LoopMode.NONE}, moved to the end with {@code ALL}, kept in place
-     * with {@code ONE}. Caller holds the lock.
+     * §11.3): moved to the end with {@code LoopMode.ALL}, otherwise removed. {@code ONE} counts as
+     * {@code NONE} here: it only restarts an item at its natural end, which never comes this way
+     * ({@link #onItemEndedLocked}; an ERROR skip under {@code ONE} stops in ERROR instead). Caller holds
+     * the lock.
      *
      * @return the index of the item after the current one in the changed queue, wrapping to 0; -1
      *         when the queue became empty. Without a current item this is 0 (or -1 if empty).
@@ -156,19 +158,14 @@ public final class PlaybackEngine {
             return q.isEmpty() ? -1 : 0;
         }
         int next;
-        switch (s.loop()) {
-            case NONE -> {
-                q.remove(cur);
-                next = cur;
-                s.bumpQueueRevision();
-            }
-            case ALL -> {
-                q.add(q.remove(cur));
-                next = cur == q.size() - 1 ? 0 : cur;
-                s.bumpQueueRevision();
-            }
-            default -> next = cur + 1;
+        if (s.loop() == LoopMode.ALL) {
+            q.add(q.remove(cur));
+            next = cur == q.size() - 1 ? 0 : cur;
+        } else {
+            q.remove(cur);
+            next = cur;
         }
+        s.bumpQueueRevision();
         if (q.isEmpty()) {
             return -1;
         }

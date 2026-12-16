@@ -284,6 +284,9 @@ v2 is not wire-compatible with v1: a v1 client gets the "outdated mod" message (
 - `PREV`: there is no history, so it always restarts the current item at 0 (SHARED/BROADCAST, not live) or locally (LOCAL). This replaces the `PREV` rule of §10.3.
 - End of the queue with `LoopMode.NONE`: the last item is removed and the screen becomes `IDLE` with an empty queue (`itemId` absent, `queueIndex = -1`).
 - In LOCAL mode the same happens when the item switches for everyone (§8).
+- `LoopMode.ONE` affects only the natural end of the item. A manual `NEXT` or `JUMP_TO` under `LoopMode.ONE` removes the item as with `LoopMode.NONE`.
+- With `LoopMode.NONE`, when the item that played was the last one but items remain earlier in the queue (after a `JUMP_TO`), the screen continues with index 0. It becomes `IDLE` only when the queue is empty.
+- `PREV` while nothing is playing is denied with `minetv.denied.nothing_playing`.
 
 ### 11.4 After a server restart
 
