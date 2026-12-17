@@ -82,7 +82,7 @@ public final class ServerRuntime {
     private final ConfirmationManager confirmations;
     private final WandService wand;
     private final Map<UUID, Ticker> tickers = new HashMap<>();
-    private volatile Messages messages;
+    private volatile Localization messages;
     private long tick;
 
     /** @param server the starting server */
@@ -90,7 +90,7 @@ public final class ServerRuntime {
         this.server = server;
         this.logger = JulBridge.logger("MineTV");
         ServerConfig config = loadConfig();
-        this.messages = Messages.load(langDir(), config.language(), logger);
+        this.messages = Localization.load(langDir(), config.language(), logger);
         this.network = new FabricNetwork(server, logger);
         MineTVCore[] holder = new MineTVCore[1];
         this.permissions = new FabricPermissions(server, () -> holder[0].config());
@@ -161,7 +161,7 @@ public final class ServerRuntime {
     public void reload() {
         ServerConfig config = loadConfig();
         core.config(config);
-        messages = Messages.load(langDir(), config.language(), logger);
+        messages = Localization.load(langDir(), config.language(), logger);
         for (PlayerSession session : core.sessions().modded()) {
             core.sender().send(session.uuid(), core.packets().helloAck(session));
         }
@@ -256,7 +256,7 @@ public final class ServerRuntime {
         if (!nm.joinMessageEnabled()) {
             return;
         }
-        Messages m = messages;
+        Messages m = messages.of(player);
         player.sendSystemMessage(m.get("join.no-mod", Messages.component("download_link", downloadLink(m, nm))));
     }
 
@@ -271,7 +271,7 @@ public final class ServerRuntime {
         if (player == null) {
             return;
         }
-        Messages m = messages;
+        Messages m = messages.of(player);
         tell(player, m.get("join.outdated", Messages.text("client", clientVersion),
                 Messages.text("server", Protocol.VERSION),
                 Messages.component("download_link", downloadLink(m, core.config().nonModded()))));
@@ -373,7 +373,7 @@ public final class ServerRuntime {
     public void notifyOwner(Screen screen, Actor by) {
         ServerPlayer owner = server.getPlayerList().getPlayer(screen.owner());
         if (owner != null) {
-            tell(owner, messages.get("protect.deleted-by", Messages.text("name", screen.name()),
+            tell(owner, messages.of(owner).get("protect.deleted-by", Messages.text("name", screen.name()),
                     Messages.text("player", by.name())));
         }
     }
@@ -436,8 +436,8 @@ public final class ServerRuntime {
         return core;
     }
 
-    /** @return messages */
-    public Messages messages() {
+    /** @return the server messages of every language */
+    public Localization messages() {
         return messages;
     }
 

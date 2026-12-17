@@ -101,8 +101,14 @@ public final class MtvCommand {
         return rt().core();
     }
 
-    private static Messages msg() {
-        return rt().messages();
+    /** @return the messages in the language of the source's player (the configured one for the console) */
+    private static Messages msg(CommandSourceStack source) {
+        return rt().messages().of(source);
+    }
+
+    /** @return the messages in the player's client language */
+    private static Messages msg(ServerPlayer player) {
+        return rt().messages().of(player);
     }
 
     /** Registers {@code /minetv} and the alias {@code /mtv}. */
@@ -136,7 +142,7 @@ public final class MtvCommand {
                 result(s, core().screens().rename(a, screen, text), "cmd.renamed", Messages.text("name", text))));
         root.then(screenCommand("flip", Nodes.USE, (ctx, s, a, screen) ->
                 result(s, core().screens().flip(a, screen), "cmd.flipped",
-                        Messages.text("facing", screen.facing().name().toLowerCase(Locale.ROOT)))));
+                        Messages.text("facing", msg(s).value("facing", screen.facing())))));
         root.then(screenCommand("rotate", Nodes.USE, (ctx, s, a, screen) ->
                 rotated(s, screen, core().screens().rotateClockwise(a, screen)))
                 .then(Commands.argument("degrees", IntegerArgumentType.integer())
@@ -209,7 +215,7 @@ public final class MtvCommand {
 
         root.then(Commands.literal("reload").requires(perm(Nodes.RELOAD)).executes(ctx -> {
             rt().reload();
-            ctx.getSource().sendSystemMessage(msg().get("cmd.reloaded"));
+            ctx.getSource().sendSystemMessage(msg(ctx.getSource()).get("cmd.reloaded"));
             return Command.SINGLE_SUCCESS;
         }));
         return root;
@@ -283,7 +289,7 @@ public final class MtvCommand {
                             CommandFlags.Parsed parsed = CommandFlags.parse(StringArgumentType.getString(ctx,
                                     argName));
                             if (parsed.main().isEmpty()) {
-                                ctx.getSource().sendSystemMessage(msg().get("cmd.missing-argument"));
+                                ctx.getSource().sendSystemMessage(msg(ctx.getSource()).get("cmd.missing-argument"));
                                 return 0;
                             }
                             return withScreen(ctx, parsed.screen(),
@@ -307,7 +313,7 @@ public final class MtvCommand {
                     try {
                         value = Enum.valueOf(type, raw.toUpperCase(Locale.ROOT));
                     } catch (IllegalArgumentException e) {
-                        s.sendSystemMessage(msg().get("cmd.invalid-choice", Messages.text("value", raw),
+                        s.sendSystemMessage(msg(s).get("cmd.invalid-choice", Messages.text("value", raw),
                                 Messages.text("choices", String.join(", ", values))));
                         return;
                     }
@@ -330,7 +336,7 @@ public final class MtvCommand {
                         default -> null;
                     };
                     if (value == null) {
-                        s.sendSystemMessage(msg().get("cmd.invalid-choice", Messages.text("value", raw),
+                        s.sendSystemMessage(msg(s).get("cmd.invalid-choice", Messages.text("value", raw),
                                 Messages.text("choices", "on, off")));
                         return;
                     }
@@ -344,7 +350,7 @@ public final class MtvCommand {
                     String target = StringArgumentType.getString(ctx, "player");
                     rt().lookupPlayer(target, found -> {
                         if (found.isEmpty()) {
-                            s.sendSystemMessage(msg().get("cmd.unknown-player", Messages.text("player", target)));
+                            s.sendSystemMessage(msg(s).get("cmd.unknown-player", Messages.text("player", target)));
                             return;
                         }
                         UUID id = found.get().id();
@@ -445,13 +451,13 @@ public final class MtvCommand {
         if (arg != null) {
             Screen s = core().registry().resolve(arg);
             if (s == null) {
-                sender.sendSystemMessage(msg().get("cmd.screen-not-found", Messages.text("screen", arg)));
+                sender.sendSystemMessage(msg(sender).get("cmd.screen-not-found", Messages.text("screen", arg)));
             }
             return s;
         }
         ServerPlayer player = sender.getPlayer();
         if (player == null) {
-            sender.sendSystemMessage(msg().get("cmd.specify-screen"));
+            sender.sendSystemMessage(msg(sender).get("cmd.specify-screen"));
             return null;
         }
         Vec3 eye = player.getEyePosition();
@@ -459,7 +465,7 @@ public final class MtvCommand {
         Screen s = core().registry().rayCast(ServerRuntime.worldKey(player.level()), eye.x, eye.y, eye.z,
                 dir.x, dir.y, dir.z, LOOK_DISTANCE);
         if (s == null) {
-            sender.sendSystemMessage(msg().get("cmd.not-looking"));
+            sender.sendSystemMessage(msg(sender).get("cmd.not-looking"));
         }
         return s;
     }
@@ -468,14 +474,14 @@ public final class MtvCommand {
 
     private static void fail(CommandSourceStack sender, String reasonKey) {
         ServerConfig c = core().config();
-        sender.sendSystemMessage(msg().reason(reasonKey, Messages.text("max_width", c.maxWidth()),
+        sender.sendSystemMessage(msg(sender).reason(reasonKey, Messages.text("max_width", c.maxWidth()),
                 Messages.text("max_height", c.maxHeight()), Messages.text("max", c.playlistImportLimit())));
     }
 
     private static void result(CommandSourceStack sender, OpResult r, String successKey,
                                MiniText.Placeholder... placeholders) {
         if (r.success()) {
-            sender.sendSystemMessage(msg().get(successKey, placeholders));
+            sender.sendSystemMessage(msg(sender).get(successKey, placeholders));
         }
         if (!r.reason().isEmpty()) {
             fail(sender, r.reason());
@@ -532,22 +538,22 @@ public final class MtvCommand {
     // ================================================================== commands
 
     private static int help(CommandContext<CommandSourceStack> ctx) {
-        ctx.getSource().sendSystemMessage(msg().get("cmd.help"));
+        ctx.getSource().sendSystemMessage(msg(ctx.getSource()).get("cmd.help"));
         return Command.SINGLE_SUCCESS;
     }
 
     private static int wand(CommandContext<CommandSourceStack> ctx) {
         ServerPlayer player = ctx.getSource().getPlayer();
         if (player == null) {
-            ctx.getSource().sendSystemMessage(msg().get("cmd.players-only"));
+            ctx.getSource().sendSystemMessage(msg(ctx.getSource()).get("cmd.players-only"));
             return 0;
         }
-        ItemStack stack = rt().wand().create();
+        ItemStack stack = rt().wand().create(player);
         player.getInventory().add(stack);
         if (!stack.isEmpty()) {
             player.drop(stack, false, false);
         }
-        player.sendSystemMessage(msg().get("cmd.wand-given"));
+        player.sendSystemMessage(msg(player).get("cmd.wand-given"));
         return Command.SINGLE_SUCCESS;
     }
 
@@ -555,7 +561,7 @@ public final class MtvCommand {
         CommandSourceStack src = ctx.getSource();
         ServerPlayer player = src.getPlayer();
         if (player == null) {
-            src.sendSystemMessage(msg().get("cmd.players-only"));
+            src.sendSystemMessage(msg(src).get("cmd.players-only"));
             return 0;
         }
         if (!core().isReady()) {
@@ -579,7 +585,7 @@ public final class MtvCommand {
         ScreenService screens = core().screens();
         if (screens.atLimit(actor)) {
             int limit = screens.limitOf(actor);
-            player.sendSystemMessage(msg().get("reasons.selection.limit_reached",
+            player.sendSystemMessage(msg(player).get("reasons.selection.limit_reached",
                     Messages.text("limit", limit == LimitResolver.UNLIMITED ? "∞" : String.valueOf(limit))));
             return 0;
         }
@@ -600,7 +606,7 @@ public final class MtvCommand {
         for (int cx = box.minChunkX(); cx <= box.maxChunkX(); cx++) {
             for (int cz = box.minChunkZ(); cz <= box.maxChunkZ(); cz++) {
                 if (!level.hasChunk(cx, cz)) {
-                    player.sendSystemMessage(msg().reason(ReasonKeys.SEL_NOT_LOADED));
+                    player.sendSystemMessage(msg(player).reason(ReasonKeys.SEL_NOT_LOADED));
                     return false;
                 }
             }
@@ -613,7 +619,7 @@ public final class MtvCommand {
                     String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos.set(x, y, z)).getBlock())
                             .toString();
                     if (!materials.contains(id)) {
-                        player.sendSystemMessage(msg().reason(ReasonKeys.SEL_WRONG_BLOCK, Messages.text("x", x),
+                        player.sendSystemMessage(msg(player).reason(ReasonKeys.SEL_WRONG_BLOCK, Messages.text("x", x),
                                 Messages.text("y", y), Messages.text("z", z), Messages.text("block", id)));
                         return false;
                     }
@@ -624,7 +630,7 @@ public final class MtvCommand {
         int rotation = FacingResolver.defaultRotation(facing, player.getYRot());
         ScreenService.CreateResult result = core().screens().create(actor, name, world, box, facing, rotation);
         if (!result.result().success()) {
-            player.sendSystemMessage(msg().reason(result.result().reason(),
+            player.sendSystemMessage(msg(player).reason(result.result().reason(),
                     Messages.text("limit", core().screens().limitOf(actor))));
             return false;
         }
@@ -633,9 +639,9 @@ public final class MtvCommand {
         int[] size = FacingResolver.pictureSize(box, facing);
         rt().logger().info(ServerRuntime.name(player) + " created screen " + screen.name() + " (" + screen.id()
                 + ") " + size[0] + "x" + size[1] + " in " + screen.world());
-        player.sendSystemMessage(msg().get("cmd.created", Messages.text("name", screen.name()),
+        player.sendSystemMessage(msg(player).get("cmd.created", Messages.text("name", screen.name()),
                 Messages.text("width", size[0]), Messages.text("height", size[1]),
-                Messages.text("facing", lower(facing))));
+                Messages.text("facing", msg(player).value("facing", facing))));
         PlayerSession session = core().sessions().get(player.getUUID());
         if (session != null && session.isModded()) {
             core().sender().send(player.getUUID(), new S2CPacket.Selection(world, null, null, false,
@@ -651,7 +657,7 @@ public final class MtvCommand {
             return;
         }
         rt().confirmations().request(actor.uuid(), screen.id());
-        sender.sendSystemMessage(msg().get("cmd.delete-confirm", Messages.text("name", screen.name()),
+        sender.sendSystemMessage(msg(sender).get("cmd.delete-confirm", Messages.text("name", screen.name()),
                 Messages.text("seconds", ConfirmationManager.TIMEOUT_MS / 1000)));
     }
 
@@ -661,7 +667,7 @@ public final class MtvCommand {
         UUID id = rt().confirmations().consume(actor.uuid());
         Screen screen = id == null ? null : core().registry().get(id);
         if (screen == null) {
-            sender.sendSystemMessage(msg().get("cmd.nothing-to-confirm"));
+            sender.sendSystemMessage(msg(sender).get("cmd.nothing-to-confirm"));
             return 0;
         }
         OpResult r = core().screens().delete(actor, screen);
@@ -685,7 +691,7 @@ public final class MtvCommand {
         } else {
             rt().lookupPlayer(playerName, found -> {
                 if (found.isEmpty()) {
-                    sender.sendSystemMessage(msg().get("cmd.unknown-player", Messages.text("player", playerName)));
+                    sender.sendSystemMessage(msg(sender).get("cmd.unknown-player", Messages.text("player", playerName)));
                     return;
                 }
                 sendList(sender, core().registry().ownedBy(found.get().id()), found.get().name());
@@ -698,18 +704,18 @@ public final class MtvCommand {
         List<Screen> sorted = new ArrayList<>(screens);
         sorted.sort(Comparator.comparing(Screen::name, String.CASE_INSENSITIVE_ORDER));
         if (sorted.isEmpty()) {
-            sender.sendSystemMessage(msg().get("cmd.list-empty", Messages.text("player", owner)));
+            sender.sendSystemMessage(msg(sender).get("cmd.list-empty", Messages.text("player", owner)));
             return;
         }
-        sender.sendSystemMessage(msg().get("cmd.list-header", Messages.text("player", owner),
+        sender.sendSystemMessage(msg(sender).get("cmd.list-header", Messages.text("player", owner),
                 Messages.text("count", sorted.size())));
         for (Screen s : sorted) {
             Cuboid b = s.bounds();
-            Component hover = msg().get("cmd.list-hover");
-            Component line = msg().get("cmd.list-entry", Messages.text("name", s.name()),
+            Component hover = msg(sender).get("cmd.list-hover");
+            Component line = msg(sender).get("cmd.list-entry", Messages.text("name", s.name()),
                             Messages.text("owner", s.ownerName()), Messages.text("world", s.world()),
                             Messages.text("x", b.minX()), Messages.text("y", b.minY()), Messages.text("z", b.minZ()),
-                            Messages.text("state", lower(s.state())))
+                            Messages.text("state", msg(sender).value("state", s.state())))
                     .copy().withStyle(st -> st
                             .withClickEvent(new ClickEvent.RunCommand("minetv info --screen " + s.id()))
                             .withHoverEvent(new HoverEvent.ShowText(hover)));
@@ -726,20 +732,20 @@ public final class MtvCommand {
         long now = core().now();
         String position = current == null ? "-" : TimeParser.format(s.positionAt(now))
                 + (current.durationMs() > 0 ? " / " + TimeParser.format(current.durationMs())
-                : current.isLive() ? " (live)" : "");
-        sender.sendSystemMessage(msg().get("cmd.info",
+                : current.isLive() ? " (" + msg(sender).raw("values.live") + ")" : "");
+        sender.sendSystemMessage(msg(sender).get("cmd.info",
                 Messages.text("name", s.name()), Messages.text("id", s.id()), Messages.text("owner", s.ownerName()),
                 Messages.text("world", s.world()), Messages.text("x1", b.minX()), Messages.text("y1", b.minY()),
                 Messages.text("z1", b.minZ()), Messages.text("x2", b.maxX()), Messages.text("y2", b.maxY()),
                 Messages.text("z2", b.maxZ()), Messages.text("width", size[0]), Messages.text("height", size[1]),
-                Messages.text("facing", lower(s.facing())), Messages.text("mode", lower(s.mode())),
-                Messages.text("loop", lower(s.loop())), Messages.text("shuffle", s.shuffle() ? "on" : "off"),
-                Messages.text("autoplay", s.autoplay() ? "on" : "off"),
+                Messages.text("facing", msg(sender).value("facing", s.facing())), Messages.text("mode", lower(s.mode())),
+                Messages.text("loop", lower(s.loop())), Messages.text("shuffle", msg(sender).enabled(s.shuffle())),
+                Messages.text("autoplay", msg(sender).enabled(s.autoplay())),
                 Messages.text("audio", lower(s.audioMode())),
                 Messages.text("radius", s.radius()), Messages.text("fit", lower(s.fit())),
                 Messages.text("rotation", s.rotation() * 90),
-                Messages.text("locked", s.locked() ? "yes" : "no"), Messages.text("trusted", s.trusted().size()),
-                Messages.text("queue", s.queue().size()), Messages.text("state", lower(p.state())),
+                Messages.text("locked", msg(sender).enabled(s.locked())), Messages.text("trusted", s.trusted().size()),
+                Messages.text("queue", s.queue().size()), Messages.text("state", msg(sender).value("state", p.state())),
                 Messages.text("speed", p.speed()),
                 Messages.text("current", current == null ? "-" : display(current)),
                 Messages.text("position", position)));
@@ -753,17 +759,17 @@ public final class MtvCommand {
     private static void queueList(CommandSourceStack sender, Screen screen) {
         List<QueueItem> q = screen.queue();
         if (q.isEmpty()) {
-            sender.sendSystemMessage(msg().get("cmd.queue-empty", Messages.text("name", screen.name())));
+            sender.sendSystemMessage(msg(sender).get("cmd.queue-empty", Messages.text("name", screen.name())));
             return;
         }
-        sender.sendSystemMessage(msg().get("cmd.queue-header", Messages.text("name", screen.name()),
+        sender.sendSystemMessage(msg(sender).get("cmd.queue-header", Messages.text("name", screen.name()),
                 Messages.text("count", q.size())));
         int current = screen.queueIndex();
         for (int i = 0; i < q.size(); i++) {
             QueueItem item = q.get(i);
-            String duration = item.isLive() ? "live" : TimeParser.format(item.durationMs());
+            String duration = item.isLive() ? msg(sender).raw("values.live") : TimeParser.format(item.durationMs());
             String command = "minetv queue jump " + (i + 1) + " --screen " + screen.id();
-            Component line = msg().get(i == current ? "cmd.queue-entry-current" : "cmd.queue-entry",
+            Component line = msg(sender).get(i == current ? "cmd.queue-entry-current" : "cmd.queue-entry",
                             Messages.text("index", i + 1), Messages.text("title", display(item)),
                             Messages.text("duration", duration), Messages.text("source", lower(item.sourceType())))
                     .copy().withStyle(st -> st
@@ -808,7 +814,7 @@ public final class MtvCommand {
                 return;
             }
             core().sender().send(session.uuid(), new S2CPacket.ClientSetting(screen.id(), localKey, localValue));
-            sender.sendSystemMessage(msg().get("cmd.local-applied"));
+            sender.sendSystemMessage(msg(sender).get("cmd.local-applied"));
             return;
         }
         result(sender, shared.get(), successKey, placeholders);
@@ -819,7 +825,7 @@ public final class MtvCommand {
                                Screen screen) {
         int degrees = IntegerArgumentType.getInteger(ctx, "degrees");
         if (degrees < 0 || degrees > 270 || degrees % 90 != 0) {
-            sender.sendSystemMessage(msg().get("cmd.invalid-choice", Messages.text("value", degrees),
+            sender.sendSystemMessage(msg(sender).get("cmd.invalid-choice", Messages.text("value", degrees),
                     Messages.text("choices", "0, 90, 180, 270")));
             return;
         }
@@ -827,14 +833,15 @@ public final class MtvCommand {
     }
 
     private static void rotated(CommandSourceStack sender, Screen screen, OpResult result) {
-        result(sender, result, "cmd.rotated", Messages.text("degrees", screen.rotation() * 90));
+        result(sender, result, "cmd.rotated", Messages.text("degrees", screen.rotation() * 90),
+                Messages.text("name", screen.name()));
     }
 
     private static void seek(CommandContext<CommandSourceStack> ctx, CommandSourceStack sender, Actor actor,
                              Screen screen, String text) {
         TimeParser.Time time = TimeParser.parse(text);
         if (time == null) {
-            sender.sendSystemMessage(msg().get("cmd.invalid-time", Messages.text("value", text)));
+            sender.sendSystemMessage(msg(sender).get("cmd.invalid-time", Messages.text("value", text)));
             return;
         }
         String local = time.relative() ? (time.millis() >= 0 ? "+" : "") + time.millis()
@@ -849,16 +856,16 @@ public final class MtvCommand {
         CommandSourceStack sender = ctx.getSource();
         ServerPlayer player = sender.getPlayer();
         if (player == null) {
-            sender.sendSystemMessage(msg().get("cmd.players-only"));
+            sender.sendSystemMessage(msg(sender).get("cmd.players-only"));
             return 0;
         }
         if (value == null) {
-            sender.sendSystemMessage(msg().get("cmd.invalid-setting"));
+            sender.sendSystemMessage(msg(sender).get("cmd.invalid-setting"));
             return 0;
         }
         PlayerSession session = core().sessions().get(player.getUUID());
         if (session == null || !session.isModded()) {
-            sender.sendSystemMessage(msg().get("cmd.mod-required"));
+            sender.sendSystemMessage(msg(sender).get("cmd.mod-required"));
             return 0;
         }
         UUID screenId = null;
@@ -870,7 +877,7 @@ public final class MtvCommand {
             screenId = screen.id();
         }
         core().sender().send(player.getUUID(), new S2CPacket.ClientSetting(screenId, key, value));
-        sender.sendSystemMessage(msg().get("cmd.client-setting", Messages.text("setting", lower(key)),
+        sender.sendSystemMessage(msg(sender).get("cmd.client-setting", Messages.text("setting", lower(key)),
                 Messages.text("value", value)));
         return Command.SINGLE_SUCCESS;
     }

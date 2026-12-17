@@ -133,7 +133,7 @@ public final class ServerBootstrap {
         if (session != null && session.isModded()) {
             r.core().sender().send(player.getUUID(), packet);
         }
-        Messages m = r.messages();
+        Messages m = r.messages().of(player);
         player.sendSystemMessage(m.get(first ? "selection.pos1" : "selection.pos2",
                 Messages.text("x", bp.x()), Messages.text("y", bp.y()), Messages.text("z", bp.z())));
         if (sel.pos1() != null && sel.pos2() != null) {
@@ -166,11 +166,11 @@ public final class ServerBootstrap {
         }
         boolean owner = screen.owner().equals(player.getUUID());
         if (!owner && !r.permissions().has(player, Nodes.ADMIN)) {
-            player.sendSystemMessage(r.messages().get("protect.denied"), true);
+            player.sendSystemMessage(r.messages().of(player).get("protect.denied"), true);
             return false;
         }
         r.core().screens().forceDelete(screen);
-        player.sendSystemMessage(r.messages().get("protect.deleted", Messages.text("name", screen.name())));
+        player.sendSystemMessage(r.messages().of(player).get("protect.deleted", Messages.text("name", screen.name())));
         r.logger().info(ServerRuntime.name(player) + " deleted screen " + screen.name() + " (" + screen.id()
                 + ") by breaking a block");
         if (!owner) {

@@ -37,7 +37,7 @@
       "invalid_index": "<prefix> <red>Нет элемента с таким номером.",
       "unknown_item": "<prefix> <red>Этого элемента уже нет в очереди.",
       "nothing_playing": "<prefix> <red>Сейчас ничего не воспроизводится.",
-      "live": "<prefix> <red>Прямую трансляцию нельзя перематывать.",
+      "live": "<prefix> <red>Пауза, перемотка и скорость недоступны для прямых трансляций.",
       "invalid_value": "<prefix> <red>Недопустимое значение.",
       "invalid_name": "<prefix> <red>Недопустимое название (1–64 символа).",
       "name_taken": "<prefix> <red>Экран с таким названием уже существует.",
@@ -55,7 +55,7 @@
     }
   },
   "cmd": {
-    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>— команды (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>— получить жезл; ЛКМ/ПКМ — точки 1/2</gray>\n<white>/mtv create [название]</white> <gray>— создать экран из выделения</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>— удалить экран</gray>\n<white>/mtv list [игрок]</white>, <white>/mtv info</white> <gray>— список и сведения</gray>\n<white>/mtv url <ссылка></white> <gray>— заменить очередь и запустить</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>— очередь</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <время></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit</white> <gray>— настройки экрана</gray>\n<white>/mtv rename|flip|rotate|lock|unlock|trust|untrust</white> <gray>— управление экраном</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>— личные настройки (нужен мод)</gray>\n<gray>Без <white>--screen <id|название></white> берётся экран, на который вы смотрите.</gray>",
+    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>— команды (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>— получить жезл; ЛКМ/ПКМ — точки 1/2</gray>\n<white>/mtv create [название]</white> <gray>— создать экран из выделения</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>— удалить экран</gray>\n<white>/mtv list [игрок]</white>, <white>/mtv info</white> <gray>— список и сведения</gray>\n<white>/mtv url <link></white> <gray>— заменить очередь и запустить</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>— очередь</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>— настройки экрана</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>— управление экраном</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>— личные настройки (нужен мод)</gray>\n<gray>Без <white>--screen <id|name></white> берётся экран, на который вы смотрите.</gray>",
     "players-only": "<prefix> <red>Команда доступна только игрокам.",
     "wand-given": "<prefix> <green>Жезл выдан. ЛКМ — точка 1, ПКМ — точка 2.",
     "created": "<prefix> <green>Экран <white><name></white> (<width>×<height>, сторона <facing>) создан!",
@@ -69,7 +69,7 @@
     "info": "<prefix> <aqua><bold><name></bold></aqua> <dark_gray><id></dark_gray>\n<gray>Владелец: <white><owner></white>  Мир: <white><world></white>\n<gray>Блоки: <white><x1> <y1> <z1></white> → <white><x2> <y2> <z2></white> (<white><width>×<height></white>, сторона <white><facing></white>)\n<gray>Режим: <white><mode></white>  Повтор: <white><loop></white>  Перемешивание: <white><shuffle></white>  Автовоспр.: <white><autoplay></white>\n<gray>Звук: <white><audio></white>, радиус <white><radius></white>  Масштаб: <white><fit></white>  Поворот: <white><rotation>°</white>  Заблокирован: <white><locked></white> (доверенных: <trusted>)\n<gray>Очередь: <white><queue></white>  Состояние: <white><state></white> ×<speed>\n<gray>Сейчас: <white><current></white> <dark_gray>[<position>]</dark_gray>",
     "renamed": "<prefix> <green>Экран переименован в <white><name></white>.",
     "flipped": "<prefix> <green>Сторона изображения: <white><facing></white>.",
-    "rotated": "<prefix> <green>Поворот изображения: <white><degrees>°</white>.",
+    "rotated": "<prefix> <green>Изображение экрана <white><name></white> повёрнуто на <white><degrees>°</white>.",
     "locked": "<prefix> <green>Экран заблокирован.",
     "unlocked": "<prefix> <green>Экран разблокирован.",
     "trusted": "<prefix> <green><white><player></white> теперь может управлять экраном <white><name></white>.",
@@ -88,7 +88,7 @@
     "played": "<prefix> <green>Воспроизведение.",
     "paused": "<prefix> <green>Пауза.",
     "next": "<prefix> <green>Следующий элемент.",
-    "prev": "<prefix> <green>Предыдущий элемент.",
+    "prev": "<prefix> <green>Текущее видео запущено сначала.",
     "seeked": "<prefix> <green>Перемотка: <white><time></white>.",
     "speed": "<prefix> <green>Скорость: <white>×<speed></white>.",
     "mode": "<prefix> <green>Режим: <white><value></white>.",
@@ -108,8 +108,28 @@
     "invalid-choice": "<prefix> <red>Неверное значение <white><value></white>. Варианты: <choices>.",
     "missing-argument": "<prefix> <red>Не указан аргумент.",
     "screen-not-found": "<prefix> <red>Экран <white><screen></white> не найден.",
-    "specify-screen": "<prefix> <red>Укажите экран: <white>--screen <id|название></white>.",
+    "specify-screen": "<prefix> <red>Укажите экран: <white>--screen <id|name></white>.",
     "not-looking": "<prefix> <red>Посмотрите на экран (до 64 блоков) или укажите <white>--screen</white>.",
     "reloaded": "<prefix> <green>Конфигурация и язык перезагружены."
+  },
+  "values": {
+    "enabled": "вкл",
+    "disabled": "выкл",
+    "live": "эфир",
+    "state": {
+      "idle": "простаивает",
+      "playing": "играет",
+      "paused": "пауза",
+      "waiting_next": "ждёт следующее видео",
+      "error": "ошибка"
+    },
+    "facing": {
+      "down": "вниз",
+      "up": "вверх",
+      "north": "север",
+      "south": "юг",
+      "west": "запад",
+      "east": "восток"
+    }
   }
 }

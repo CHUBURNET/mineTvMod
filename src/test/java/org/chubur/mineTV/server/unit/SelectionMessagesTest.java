@@ -52,7 +52,7 @@ class SelectionMessagesTest {
     void everySelectionProblemHasADetailedServerMessage() throws Exception {
         List<String> keys = selectionKeys();
         assertTrue(keys.size() >= 8, "all §10.1 selection keys: " + keys);
-        for (String file : List.of("en_US.json", "ru_RU.json")) {
+        for (String file : org.chubur.mineTV.server.config.LanguageMatch.BUNDLED.stream().map(l -> l + ".json").toList()) {
             JsonObject selection = lang(file).getAsJsonObject("reasons").getAsJsonObject("selection");
             for (String key : keys) {
                 JsonElement text = selection.get(key);

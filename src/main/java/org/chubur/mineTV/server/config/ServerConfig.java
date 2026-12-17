@@ -12,7 +12,7 @@ import java.util.Set;
  * {@link ServerConfigLoader}. There is no {@code database} or {@code metrics} section: screens are stored
  * in the world folder.
  *
- * @param language                   language file name without extension, e.g. {@code ru_RU}
+ * @param language                   language file name without extension, e.g. {@code en_US}
  * @param debug                      verbose logging
  * @param screenMaterials            block ids a screen may consist of
  * @param wandMaterial               wand item id
@@ -71,7 +71,7 @@ public record ServerConfig(
 
     /** @return the documented defaults (same values as the plugin's {@code config.yml}) */
     public static ServerConfig defaults() {
-        return new ServerConfig("ru_RU", false, Set.of("minecraft:black_concrete"), "minecraft:diamond_axe", false,
+        return new ServerConfig(LanguageMatch.ENGLISH, false, Set.of("minecraft:black_concrete"), "minecraft:diamond_axe", false,
                 50, 50, 3, 64f, 24f, 200, 128, 5, LocalAutoplayFallback.ALL_VIEWERS_ENDED, 10, 10, 20,
                 new NonModded(true, true, "", true, 32, 20, 0.5, 0x00E5FF, 1f));
     }

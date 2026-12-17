@@ -12,20 +12,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 import net.minecraft.network.chat.Component;
+import org.chubur.mineTV.server.config.LanguageMatch;
 
 /**
- * MiniMessage texts from {@code config/minetv/lang/<language>.json} (the plugin's {@code lang/*.yml}
- * converted to JSON, same keys). Missing keys fall back to the bundled file of the same language, then to
- * the bundled {@code en_US}. Immutable after loading; a reload creates a new instance.
+ * MiniMessage texts of one language from {@code config/minetv/lang/<language>.json} (the plugin's
+ * {@code lang/*.yml} converted to JSON, same keys). Missing keys fall back to the bundled file of the same
+ * language, then to the bundled {@code en_US}. Immutable after loading; a reload creates a new instance.
+ * {@link Localization} picks the language per player.
  */
 public final class Messages {
-
-    /** Bundled language files. */
-    public static final List<String> BUNDLED = List.of("ru_RU", "en_US");
 
     private static final String RESOURCE = "/minetv-server/lang/";
 
@@ -41,17 +39,30 @@ public final class Messages {
     }
 
     /**
-     * Loads the language files, copying the bundled ones into {@code dir} on first start.
+     * Reads one language file of the language directory over its bundled texts and the bundled English.
      *
-     * @param dir      language directory ({@code config/minetv/lang})
-     * @param language language name, e.g. {@code ru_RU}
+     * @param file     {@code config/minetv/lang/<language>.json}
+     * @param language its name, e.g. {@code de_DE}
      * @param logger   logger
      * @return messages
      */
-    public static Messages load(Path dir, String language, Logger logger) {
+    public static Messages read(Path file, String language, Logger logger) {
+        Map<String, String> merged = new HashMap<>();
+        merged.putAll(bundled(LanguageMatch.ENGLISH));
+        merged.putAll(bundled(language));
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            merged.putAll(flatten(JsonParser.parseReader(reader)));
+        } catch (IOException | RuntimeException e) {
+            logger.warning("Could not read " + file + ": " + e + "; using the bundled texts");
+        }
+        return new Messages(merged);
+    }
+
+    /** Copies the bundled language files that are missing into {@code dir}. */
+    static void copyBundled(Path dir, Logger logger) {
         try {
             Files.createDirectories(dir);
-            for (String name : BUNDLED) {
+            for (String name : LanguageMatch.BUNDLED) {
                 Path file = dir.resolve(name + ".json");
                 if (!Files.exists(file)) {
                     try (InputStream in = Messages.class.getResourceAsStream(RESOURCE + name + ".json")) {
@@ -64,21 +75,6 @@ public final class Messages {
         } catch (IOException e) {
             logger.warning("Could not write the bundled language files to " + dir + ": " + e);
         }
-        Path file = dir.resolve(language + ".json");
-        if (!Files.exists(file)) {
-            logger.warning("Language file lang/" + language + ".json not found, using ru_RU");
-            file = dir.resolve("ru_RU.json");
-            language = "ru_RU";
-        }
-        Map<String, String> merged = new HashMap<>();
-        merged.putAll(bundled("en_US"));
-        merged.putAll(bundled(BUNDLED.contains(language) ? language : "en_US"));
-        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            merged.putAll(flatten(JsonParser.parseReader(reader)));
-        } catch (IOException | RuntimeException e) {
-            logger.warning("Could not read " + file + ": " + e + "; using the bundled texts");
-        }
-        return new Messages(merged);
     }
 
     /**
@@ -128,6 +124,21 @@ public final class Messages {
     public String raw(String key) {
         String value = lang.get(key);
         return value == null ? key : value;
+    }
+
+    /**
+     * @param group {@code values.<group>} section, e.g. {@code state} or {@code facing}
+     * @param value the enum value
+     * @return its translated name, or the lower-case name when the language has none
+     */
+    public String value(String group, Enum<?> value) {
+        String key = "values." + group + "." + value.name().toLowerCase(java.util.Locale.ROOT);
+        return has(key) ? raw(key) : value.name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** @return {@code values.enabled} or {@code values.disabled} */
+    public String enabled(boolean on) {
+        return raw(on ? "values.enabled" : "values.disabled");
     }
 
     /** @return whether the key exists */

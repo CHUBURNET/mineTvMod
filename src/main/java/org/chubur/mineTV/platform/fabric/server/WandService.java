@@ -6,6 +6,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -23,13 +24,13 @@ public final class WandService {
     public static final String TAG = "minetv:wand";
 
     private final Supplier<ServerConfig> config;
-    private final Supplier<Messages> messages;
+    private final Supplier<Localization> messages;
 
     /**
      * @param config   config supplier
      * @param messages messages supplier
      */
-    public WandService(Supplier<ServerConfig> config, Supplier<Messages> messages) {
+    public WandService(Supplier<ServerConfig> config, Supplier<Localization> messages) {
         this.config = config;
         this.messages = messages;
     }
@@ -38,10 +39,13 @@ public final class WandService {
         return BuiltInRegistries.ITEM.getValue(Identifier.parse(config.get().wandMaterial()));
     }
 
-    /** @return a new tagged wand */
-    public ItemStack create() {
+    /**
+     * @param player the player who gets it: name and lore are in their client language
+     * @return a new tagged wand
+     */
+    public ItemStack create(ServerPlayer player) {
         ItemStack item = new ItemStack(material());
-        Messages m = messages.get();
+        Messages m = messages.get().of(player);
         item.set(DataComponents.CUSTOM_NAME, m.get("wand.name"));
         item.set(DataComponents.LORE, new ItemLore(List.of(m.get("wand.lore1"), m.get("wand.lore2"))));
         CompoundTag tag = item.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();

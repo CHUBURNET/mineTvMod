@@ -4,8 +4,11 @@
 // Lenient JSON: comments are allowed.
 // ---------------------------------------------------------------------------
 {
-  // Language file from config/minetv/lang/ (without .json). Bundled: ru_RU, en_US.
-  "language": "ru_RU",
+  // Every player sees messages in the language of their game client. This language
+  // (a file from config/minetv/lang/, without .json) is used for the console and for
+  // players whose language has no file; if it does not exist either, en_US is used.
+  // Bundled: en_US, ru_RU, uk_UA, de_DE, fr_FR, es_ES, pt_BR, pl_PL, zh_CN, ja_JP.
+  "language": "en_US",
 
   // Extra log output (unknown packets, tracking decisions).
   "debug": false,

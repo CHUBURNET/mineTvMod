@@ -820,7 +820,7 @@ public final class MineTvMenuScreen extends Screen {
         w.add(gate(CycleButton.builder((Integer r) -> Component.literal(r * 90 + "°"), Math.floorMod(d.rotation(), 4))
                 .withValues(0, 1, 2, 3)
                 .withTooltip(r -> Tooltip.create(Component.translatable("minetv.menu.rotation.tooltip")))
-                .create(left, row(4), COLUMN, 20, Component.translatable("minetv.menu.rotation"),
+                .create(left + half + 4, row(4), half, 20, Component.translatable("minetv.menu.rotation"),
                         (b, v) -> send(C2SPacket.Control.rotation(screenId, v))), settingsBlock));
         w.add(gate(Button.builder(Component.translatable("minetv.menu.delete").withStyle(net.minecraft.ChatFormatting.RED),
                         b -> confirmDelete())
@@ -894,9 +894,11 @@ public final class MineTvMenuScreen extends Screen {
                 g.textWithWordWrap(font, Component.translatable("minetv.menu.personal_note"), left, row(4) + 30, COLUMN, DIM);
             }
         } else if (tab == 3) {
-            g.text(font, Component.translatable("minetv.menu.volume.note"), left, row(3) + 6, DIM);
+            g.textWithWordWrap(font, Component.translatable("minetv.menu.volume.note"), left, row(3) + 6, COLUMN, DIM);
         } else if (tab == 4) {
-            g.text(font, Component.translatable("minetv.menu.owner", d.ownerName()), left, row(4) + 6, DIM);
+            // the left half of row 4; the rotation button takes the right half
+            g.textWithWordWrap(font, Component.translatable("minetv.menu.owner", d.ownerName()), left, row(4) + 6,
+                    COLUMN / 2 - 6, DIM);
         }
     }
 

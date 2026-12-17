@@ -1,200 +1,202 @@
 # MineTV
 
-Мод для Minecraft Java (Fabric), который превращает плоские прямоугольники из блоков в видеоэкраны. Экраны
-показывают YouTube, Twitch, HLS-потоки и прямые ссылки на видеофайлы. Воспроизведение синхронизировано между
-игроками: все видят один и тот же кадр и слышат один и тот же звук.
+🇷🇺 Русская версия → [docs/ru/README.md](docs/ru/README.md)
 
-- Minecraft **26.2** и новее, **Fabric** (Loader 0.20.1+, Fabric API), **Java 25**.
-- Мод нужен на клиенте; на сервере — тоже, если это выделенный сервер Fabric. В одиночной игре и в LAN серверная
-  часть встроена в клиент.
-- Лицензия — **GPL-3.0-only** (см. [LICENSE](LICENSE)); сторонние компоненты — в
+A Minecraft Java (Fabric) mod that turns flat rectangles of blocks into video screens. Screens play YouTube, Twitch,
+HLS streams and direct links to video files. Playback is synchronised between players: everyone sees the same frame
+and hears the same sound.
+
+- Minecraft **26.2** and newer, **Fabric** (Loader 0.20.1+, Fabric API), **Java 25**.
+- The mod is needed on the client, and on the server too when it is a dedicated Fabric server. In singleplayer and
+  LAN games the server part is built into the client.
+- License: **GPL-3.0-only** (see [LICENSE](LICENSE)); third-party components are listed in
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## Содержание
+## Contents
 
-- [Установка](#установка)
-- [Возможности](#возможности)
-- [Режимы просмотра](#режимы-просмотра)
-- [Как пользоваться](#как-пользоваться)
-- [Настройки клиента](#настройки-клиента)
-- [Сервер: команды, права, конфигурация](#сервер-команды-права-конфигурация)
-- [Поддержка ОС и FFmpeg](#поддержка-ос-и-ffmpeg)
-- [Совместимость](#совместимость)
-- [Известные ограничения](#известные-ограничения)
-- [Сборка из исходников](#сборка-из-исходников)
+- [Installation](#installation)
+- [Features](#features)
+- [Playback modes](#playback-modes)
+- [How to use](#how-to-use)
+- [Client settings](#client-settings)
+- [Server: commands, permissions, configuration](#server-commands-permissions-configuration)
+- [Operating systems and FFmpeg](#operating-systems-and-ffmpeg)
+- [Compatibility](#compatibility)
+- [Languages and translations](#languages-and-translations)
+- [Known limitations](#known-limitations)
+- [Building from source](#building-from-source)
 
-## Установка
+## Installation
 
-1. Установите [Fabric Loader](https://fabricmc.net/use/) для Minecraft 26.2 и Java 25.
-2. Положите в папку `mods`:
-   - `minetv-<версия>.jar`;
-   - [Fabric API](https://modrinth.com/mod/fabric-api) для вашей версии Minecraft.
-3. Необязательно: [Mod Menu](https://modrinth.com/mod/modmenu) (кнопка «Настроить» в списке модов),
+1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 26.2 and Java 25.
+2. Put into the `mods` folder:
+   - `minetv-<version>.jar`;
+   - [Fabric API](https://modrinth.com/mod/fabric-api) for your Minecraft version.
+3. Optional: [Mod Menu](https://modrinth.com/mod/modmenu) (the "Configure" button in the mod list),
    [Sodium](https://modrinth.com/mod/sodium), [Iris](https://modrinth.com/mod/iris).
 
-Всё остальное уже внутри jar (jar-in-jar): NewPipeExtractor и его зависимости, fabric-permissions-api, а для
-Windows — библиотеки FFmpeg. **Мод ничего не скачивает во время работы.**
+Everything else is already inside the jar (jar-in-jar): NewPipeExtractor and its dependencies,
+fabric-permissions-api and, for Windows, the FFmpeg libraries. **The mod downloads nothing at runtime.**
 
-**Выделенный сервер Fabric:** тот же jar и Fabric API в `mods` сервера. Клиентские классы на сервере не
-загружаются (проверено запуском выделенного сервера). Игроки без мода могут заходить на сервер: они получают
-сообщение со ссылкой на мод и видят контур экранов частицами.
+**Dedicated Fabric server:** the same jar and Fabric API go into the server's `mods` folder. Client classes are not
+loaded on the server (checked by starting a dedicated server). Players without the mod can still join: they get a
+message with a link to the mod and see screen outlines drawn with particles.
 
-## Возможности
+## Features
 
-- **Источники:**
-  - YouTube: видео, прямые трансляции, Shorts, плейлисты, YouTube Music;
-  - Twitch: трансляции, записи (VOD), клипы;
+- **Sources:**
+  - YouTube: videos, live streams, Shorts, playlists, YouTube Music;
+  - Twitch: live streams, VODs, clips;
   - HLS (`.m3u8`);
-  - прямые ссылки на файлы (MP4, WebM, MKV и всё, что читает FFmpeg).
-- **Синхронизация:** сервер хранит единую временную шкалу, клиенты подстраиваются под неё (часы сверяются с
-  сервером, расхождение исправляется плавным изменением скорости, при большом — перемоткой). Звук и картинка
-  синхронны в пределах одного кадра.
-- **Качество:** «Авто» или конкретное разрешение. Смена качества — без чёрного кадра: новый поток догоняет
-  старый, затем экран переключается.
-- **Звук:** через собственные источники OpenAL. Учитываются общая громкость Minecraft, громкость MineTV и личная
-  громкость экрана (0–200 %).
-  - NORMAL — стерео, полная громкость в пределах 80 % радиуса, дальше плавное затухание;
-  - SPATIAL — моно из точки экрана, ближайшей к слушателю: большой экран звучит как стена, а не как точка.
-- **Дорожки:** выбор озвучки по языку (например, `ru` автоматически выбирает русский дубляж, если он есть) и
-  субтитры (WebVTT для YouTube, HLS, Twitch; текстовые субтитры файлов).
-- **Очередь:** добавление, перестановка, удаление, переход к элементу, повтор (нет / один / все), перемешивание,
-  автовоспроизведение, импорт плейлистов YouTube. Просмотренное видео уходит из очереди (подробнее ниже).
-- **Отображение:** режимы вписывания (LETTERBOX — с чёрными полями, STRETCH — растянуть, CROP — обрезать края),
-  поворот изображения на 0/90/180/270° (вертикальное видео на повёрнутом экране вписывается по новым пропорциям),
-  надписи на экране (загрузка, буферизация, «ожидание следующего видео», ошибки). Что идёт трансляция, видно в
-  меню и в `/mtvclient debug`, на самом экране значка нет.
-- **Производительность:** видео декодируют только ближайшие видимые экраны (лимит настраивается). Экран вне поля
-  зрения продолжает играть звук, а при возврате картинка появляется сразу (см. настройки «Хранить видео»). Экран
-  вне радиусов звука и отрисовки полностью освобождает декодер и память.
-- **Отладка:** `/mtvclient debug` — оверлей с декодером, кадрами в секунду, расхождением звука и видео,
-  расхождением с сервером, буферами и задержкой трансляции.
+  - direct links to files (MP4, WebM, MKV and anything else FFmpeg reads).
+- **Synchronisation:** the server keeps one timeline and clients follow it (their clocks are synchronised with the
+  server; drift is corrected by a smooth speed change, a large one by a seek). Sound and picture stay within one
+  frame of each other.
+- **Quality:** "Auto" or a specific resolution. Switching quality shows no black frame: the new stream catches up
+  with the old one, then the screen switches.
+- **Sound:** played through MineTV's own OpenAL sources. The Minecraft master volume, the MineTV volume and the
+  personal volume of each screen (0–200 %) all apply.
+  - NORMAL: stereo, full volume within 80 % of the radius, then a smooth fade;
+  - SPATIAL: mono from the point of the screen closest to the listener, so a large screen sounds like a wall,
+    not like a point.
+- **Tracks:** dubbed audio by language (for example, `ru` picks a Russian dub when there is one) and subtitles
+  (WebVTT for YouTube, HLS and Twitch; text subtitles of files).
+- **Queue:** add, reorder, remove, jump to an item, loop (none / one / all), shuffle, autoplay, YouTube playlist
+  import. A watched video leaves the queue (details below).
+- **Display:** fit modes (LETTERBOX with black bars, STRETCH, CROP), picture rotation by 0/90/180/270° (a portrait
+  video on a rotated screen fits the new proportions), on-screen messages (loading, buffering, "waiting for the
+  next video", errors). Whether a stream is live is shown in the menu and in `/mtvclient debug`; the screen itself
+  shows no badge.
+- **Performance:** only the nearest visible screens decode video (the limit is configurable). A screen out of view
+  keeps playing sound, and its picture is back at once when you look again (see the "Keep video" settings). A screen
+  beyond both the sound radius and the render distance frees its decoder and memory completely.
+- **Debugging:** `/mtvclient debug` shows an overlay with the decoder, frames per second, the audio/video offset,
+  the drift from the server, buffers and the live latency.
 
-## Режимы просмотра
+## Playback modes
 
-| Режим | Кто управляет | Что видят игроки |
+| Mode | Who controls it | What players see |
 |---|---|---|
-| **SHARED** (общий) | Все, у кого есть право управления (`CAN_CONTROL`) | Один и тот же момент видео у всех |
-| **BROADCAST** (трансляция) | Пауза, перемотка и скорость запрещены всем; очередь редактируется как обычно | Опоздавшие подключаются к текущему моменту; трансляции идут «вживую» |
-| **LOCAL** (личный) | Очередь и текущее видео общие; позиция, пауза, перемотка и скорость — у каждого свои | Каждый смотрит в своём темпе; досмотревший видит «Ожидание следующего видео…» |
+| **SHARED** | Everyone with the control right (`CAN_CONTROL`) | The same moment of the video for everyone |
+| **BROADCAST** | Pause, seek and speed are disabled for everyone; the queue is edited as usual | Late joiners start at the current moment; live streams play live |
+| **LOCAL** | The queue and the current video are shared; position, pause, seek and speed are each player's own | Everyone watches at their own pace; a player who has finished sees "Waiting for the next video…" |
 
-В режиме LOCAL следующее видео включается по команде `NEXT`/`JUMP_TO` или автоматически, когда досмотрит
-владелец экрана. Если владельца нет рядом, работает запасное правило сервера `localAutoplayFallback`: когда
-досмотрят все зрители (по умолчанию), первый из них, или никогда.
+In LOCAL mode the next video starts on `NEXT`/`JUMP_TO` or automatically when the screen owner finishes it. If the
+owner is not around, the server's fallback rule `localAutoplayFallback` applies: when all viewers have finished
+(the default), when the first one has, or never.
 
-При переключении из LOCAL в SHARED или BROADCAST через меню общий просмотр продолжается с того места, где был
-переключивший (команда `/mtv mode` начинает видео с начала).
+When a screen is switched from LOCAL to SHARED or BROADCAST in the menu, shared playback continues from the position
+of the player who switched it (the `/mtv mode` command starts the video from the beginning).
 
-### Очередь
+### Queue
 
-- Когда экран переходит к следующему видео (досмотрено, «Следующее», переход к элементу, пропуск после ошибки),
-  текущее видео **удаляется** из очереди. При переходе к элементу удаляется только игравшее видео, пропущенные
-  остаются.
-- Повтор «все»: видео не удаляется, а переносится в конец, очередь идёт по кругу. С перемешиванием следующее
-  выбирается случайно среди остальных.
-- Повтор «один»: досмотренное видео начинается заново и остаётся. «Следующее» и переход к элементу удаляют его,
-  как без повтора.
-- «Предыдущее» перезапускает текущее видео с начала (в LOCAL — только у вас).
-- Когда без повтора досмотрено последнее видео, очередь пустеет и экран останавливается.
-- После перезапуска сервера экраны SHARED стоят на паузе на сохранённом месте; BROADCAST и трансляции играют
-  дальше; в LOCAL текущее видео начинается с начала.
+- When the screen moves to the next video (finished, "Next", a jump to an item, a skip after an error), the current
+  video is **removed** from the queue. A jump removes only the video that was playing; the skipped ones stay.
+- Loop "all": the video is not removed but moved to the end, so the queue goes round. With shuffle the next video is
+  chosen at random among the others.
+- Loop "one": a finished video starts again and stays. "Next" and a jump remove it, as without loop.
+- "Previous" restarts the current video from the beginning (in LOCAL, for you only).
+- When the last video finishes without loop, the queue becomes empty and the screen stops.
+- After a server restart, SHARED screens are paused at the saved position; BROADCAST screens and live streams keep
+  playing; in LOCAL the current video starts from the beginning.
 
-## Как пользоваться
+## How to use
 
-1. Постройте прямоугольник из блоков экрана (по умолчанию — чёрный бетон), вертикальный или горизонтальный.
-2. Возьмите жезл (по умолчанию — алмазный топор, или выдайте командой `/mtv wand`): левый клик по одному углу,
-   правый — по противоположному. Зелёная рамка — выделение верное, красная — с текстом проблемы.
-3. `/mtv create [имя]`. Экран смотрит в ту сторону, где вы стоите (`/mtv flip` — развернуть). Горизонтальный экран
-   (на полу или потолке) создаётся так, чтобы картинка читалась с того места, откуда вы смотрели; повернуть её
-   можно кнопкой «Поворот» во вкладке «Экран» или командой `/mtv rotate`.
-4. **Shift + правый клик** по экрану открывает меню с вкладками: «Воспроизведение», «Очередь», «Видео», «Звук»,
-   «Экран». Недоступные вам элементы выключены, во всплывающей подсказке — почему.
+1. Build a rectangle of screen blocks (black concrete by default), vertical or horizontal.
+2. Take the wand (a diamond axe by default, or get one with `/mtv wand`): left-click one corner, right-click the
+   opposite one. A green outline means the selection is valid; a red one comes with the problem in text.
+3. `/mtv create [name]`. The screen faces the side you are standing on (`/mtv flip` turns it around). A horizontal
+   screen (on a floor or ceiling) is created so that the picture reads correctly from where you were looking; turn
+   it with the "Rotation" button on the "Screen" tab or with `/mtv rotate`.
+4. **Shift + right-click** a screen to open the menu with the tabs "Player", "Queue", "Video", "Audio" and "Screen".
+   Controls you may not use are disabled, and their tooltip says why.
 
-Личные настройки экрана (громкость, качество, субтитры, озвучка) сохраняются в `config/minetv/screens.json`
-отдельно для каждого сервера и экрана.
+Personal screen settings (volume, quality, subtitles, audio track) are saved in `config/minetv/screens.json`
+separately for every server and screen.
 
-Клиентские команды:
+Client commands:
 
-| Команда | Что делает |
+| Command | What it does |
 |---|---|
-| `/mtvclient options` | Открыть настройки MineTV |
-| `/mtvclient debug` | Включить/выключить оверлей отладки для экрана, на который вы смотрите |
-| `/mtvclient status` | Состояние: связь с сервером, загружен ли FFmpeg |
+| `/mtvclient options` | Open the MineTV settings |
+| `/mtvclient debug` | Toggle the debug overlay for the screen you look at |
+| `/mtvclient status` | Status: connection to the server, whether FFmpeg is loaded |
 
-## Настройки клиента
+## Client settings
 
-Меню: `/mtvclient options`, или Mod Menu → MineTV → «Настроить». Файл: `config/minetv/client.json` (значения
-вне допустимого диапазона приводятся к ближайшему допустимому).
+Menu: `/mtvclient options`, or Mod Menu → MineTV → "Configure". File: `config/minetv/client.json` (values out of
+range are clamped to the nearest valid one).
 
-| Ключ в файле | В меню | По умолчанию | Значения | Описание |
+| Key in the file | In the menu | Default | Values | Description |
 |---|---|---|---|---|
-| `preferredQuality` | Качество | `auto` | `auto`, `1080p`, `720p60`, … | Качество по умолчанию для всех экранов; меню экрана может изменить его лично для вас |
-| `maxDecodeResolution` | Предел | `1080` | `360`, `480`, `720`, `1080`, `1440`, `2160` | Наибольшая высота декодируемого кадра (короткая сторона) |
-| `preferredAudioLanguage` | Язык звука | `default` | `default` или код языка (`ru`, `en`, `pt-br`) | `default` — оригинальная дорожка; код языка выбирает дубляж, если он есть |
-| `preferredSubtitleLanguage` | Язык субтитров | `off` | `off` или код языка | Субтитры по умолчанию |
-| `hardwareDecoding` | GPU-декодирование | `false` | `true` / `false` | Декодирование на видеокарте (только Windows, d3d11va), при сбое — на процессоре. **Выключено по умолчанию**, см. [ограничения](#известные-ограничения). Какой декодер работает, показывает `/mtvclient debug` |
-| `volume` | Громкость MineTV | `100` | 0–100 % | Общая громкость всех экранов (поверх общей громкости Minecraft) |
-| `maxRenderDistance` | Дальность экранов | `64` | 8–256 блоков | Дальше этого расстояния экран не рисуется и не декодирует видео |
-| `maxActiveScreens` | Активных экранов | `4` | 1–16 | Сколько ближайших видимых экранов декодируют видео. Остальные показывают «Неактивен: достигнут лимит экранов» и играют только звук |
-| `liveLatencyTarget` | Мин. задержка эфира (LOCAL) | `8000` | 2000–60000 мс | Насколько отставать от «живого края» трансляции, **только на экранах в режиме LOCAL**. Экраны SHARED и BROADCAST всегда используют 8 с, чтобы все игроки видели один и тот же момент эфира. Это минимум: при длинных или запаздывающих сегментах задержка больше |
-| `videoResumeKeepMb` | Хранить видео, МБ | `32` | 0–256 МБ | Экран вне поля зрения хранит видео с последнего ключевого кадра, чтобы картинка вернулась сразу. При превышении сохранённое сбрасывается, и картинка вернётся со следующего ключевого кадра. `0` — не хранить |
-| `videoResumeKeepSeconds` | Хранить видео, с | `10` | 0–60 с | То же ограничение по длительности сохранённого видео |
-| `ffmpegLibraryPath` | Папка библиотек FFmpeg | пусто | путь к папке | Для систем без встроенного FFmpeg (Linux/macOS): папка с `libavcodec` и др. Пусто — встроенный (Windows) или системный. Применяется после перезапуска |
+| `preferredQuality` | Quality | `auto` | `auto`, `1080p`, `720p60`, … | Default quality for all screens; a screen's menu can change it for you personally |
+| `maxDecodeResolution` | Limit | `1080` | `360`, `480`, `720`, `1080`, `1440`, `2160` | The largest decoded frame height (short side) |
+| `preferredAudioLanguage` | Audio language | `default` | `default` or a language code (`ru`, `en`, `pt-br`) | `default` is the original track; a language code picks a dub when there is one |
+| `preferredSubtitleLanguage` | Subtitle language | `off` | `off` or a language code | Default subtitles |
+| `hardwareDecoding` | Hardware decoding | `false` | `true` / `false` | Decoding on the GPU (Windows only, d3d11va), falling back to the CPU on failure. **Off by default**, see [limitations](#known-limitations). `/mtvclient debug` shows which decoder runs |
+| `volume` | MineTV volume | `100` | 0–100 % | Volume of all screens (on top of the Minecraft master volume) |
+| `maxRenderDistance` | Screen distance | `64` | 8–256 blocks | Beyond this distance a screen is neither drawn nor decoded |
+| `maxActiveScreens` | Active screens | `4` | 1–16 | How many of the nearest visible screens decode video. The others show "Inactive: screen limit reached" and play sound only |
+| `liveLatencyTarget` | Min. live latency (LOCAL) | `8000` | 2000–60000 ms | How far behind the live edge a stream plays, **on screens in LOCAL mode only**. SHARED and BROADCAST screens always use 8 s, so that every player sees the same moment of the stream. It is a minimum: with long or late segments the latency is higher |
+| `videoResumeKeepMb` | Keep video, MB | `32` | 0–256 MB | A screen out of view keeps the video since the last keyframe so the picture is back at once. Above the limit the stored video is dropped and the picture returns at the next keyframe. `0` keeps nothing |
+| `videoResumeKeepSeconds` | Keep video, s | `10` | 0–60 s | The same limit by the duration of the stored video |
+| `ffmpegLibraryPath` | FFmpeg library folder | empty | folder path | For systems without the bundled FFmpeg (Linux/macOS): the folder with `libavcodec` etc. Empty means bundled (Windows) or system. Applies after a restart |
 
-Сервер может менять некоторые личные настройки командами (`/mtv volume`, `/mtv quality`, `/mtv subtitles`,
-`/mtv audiotrack`) — они приходят пакетом `ClientSetting` и применяются к экрану, на который вы смотрите.
+The server can change some personal settings with commands (`/mtv volume`, `/mtv quality`, `/mtv subtitles`,
+`/mtv audiotrack`); they arrive as a `ClientSetting` packet and apply to the screen you are looking at.
 
-## Сервер: команды, права, конфигурация
+## Server: commands, permissions, configuration
 
-Команды (`/minetv` или `/mtv`):
+Commands (`/minetv` or `/mtv`):
 
 ```
-/mtv wand                              выдать жезл
-/mtv create [имя]                      создать экран из выделения
-/mtv delete [--screen]                 удалить (подтверждение: /mtv confirm в течение 15 с)
-/mtv list [игрок]                      список экранов (кликабельный)
+/mtv wand                              get the wand
+/mtv create [name]                     create a screen from the selection
+/mtv delete [--screen]                 delete (confirm with /mtv confirm within 15 s)
+/mtv list [player]                     list screens (clickable)
 /mtv info [--screen]
-/mtv rename <имя>
+/mtv rename <name>
 /mtv flip
-/mtv rotate [0|90|180|270]             повернуть изображение; без аргумента — на 90° по часовой
+/mtv rotate [0|90|180|270]             rotate the picture; without an argument by 90° clockwise
 /mtv lock | unlock
-/mtv trust <игрок> | untrust <игрок>
-/mtv url <ссылка>                      заменить очередь одной ссылкой
-/mtv queue add <ссылка> | remove <n> | move <откуда> <куда> | clear | list | jump <n>
-/mtv play | pause | next | prev         prev — перезапустить текущее видео
-/mtv seek <время>                      90, 1:30, 1:02:03, +10, -10
+/mtv trust <player> | untrust <player>
+/mtv url <link>                        replace the queue with one link
+/mtv queue add <link> | remove <n> | move <from> <to> | clear | list | jump <n>
+/mtv play | pause | next | prev         prev restarts the current video
+/mtv seek <time>                       90, 1:30, 1:02:03, +10, -10
 /mtv speed <0.25..2.0>
 /mtv mode <local|shared|broadcast>
 /mtv loop <none|one|all>
 /mtv shuffle <on|off>
 /mtv autoplay <on|off>
 /mtv audio <normal|spatial>
-/mtv radius <блоки>
+/mtv radius <blocks>
 /mtv fit <letterbox|stretch|crop>
-/mtv volume <0..200>                   личная громкость игрока
+/mtv volume <0..200>                   the player's personal volume
 /mtv quality <auto|1080p|720p|...>
-/mtv subtitles <off|код языка>
-/mtv audiotrack <код языка|default>
-/mtv reload                            перечитать конфигурацию
+/mtv subtitles <off|language code>
+/mtv audiotrack <language code|default>
+/mtv reload                            reload the configuration
 ```
 
-Права (через [fabric-permissions-api](https://github.com/lucko/fabric-permissions-api), то есть LuckPerms и
-другие провайдеры; без провайдера — уровни оператора, администратор = op 2):
+Permissions (through [fabric-permissions-api](https://github.com/lucko/fabric-permissions-api), that is LuckPerms
+and other providers; without a provider, operator levels apply and admin = op 2):
 
-| Право | Назначение | По умолчанию |
+| Permission | Purpose | Default |
 |---|---|---|
-| `minetv.use` | Открывать меню, смотреть, управлять незапертыми экранами | всем |
-| `minetv.create` | Пользоваться жезлом и создавать экраны | всем |
-| `minetv.limit.<n>` | Лимит экранов = n (берётся наибольший) | — |
-| `minetv.limit.unlimited` | Без лимита | — |
-| `minetv.source.youtube` / `.twitch` / `.hls` / `.direct` | Разрешённые источники | всем |
-| `minetv.mode.broadcast` | Переключать экран в BROADCAST | всем |
-| `minetv.bypass.lock` | Управлять запертыми экранами | op |
-| `minetv.admin` | Всё на любом экране, включая удаление | op |
+| `minetv.use` | Open the menu, watch, control unlocked screens | everyone |
+| `minetv.create` | Use the wand and create screens | everyone |
+| `minetv.limit.<n>` | Screen limit = n (the largest one counts) | — |
+| `minetv.limit.unlimited` | No limit | — |
+| `minetv.source.youtube` / `.twitch` / `.hls` / `.direct` | Allowed sources | everyone |
+| `minetv.mode.broadcast` | Switch a screen to BROADCAST | everyone |
+| `minetv.bypass.lock` | Control locked screens | op |
+| `minetv.admin` | Everything on any screen, including deletion | op |
 | `minetv.reload` | `/mtv reload` | op |
 
-Лимит экранов игрока (считаются все его экраны на сервере) определяется по цепочке:
-`minetv.limit.unlimited` → мета-ключ LuckPerms `minetv-limit` → наибольшее `minetv.limit.<n>` →
-`defaultScreenLimit` из конфигурации (3). Примеры для LuckPerms:
+A player's screen limit (all their screens on the server count) is resolved in this order:
+`minetv.limit.unlimited` → the LuckPerms meta key `minetv-limit` → the largest `minetv.limit.<n>` →
+`defaultScreenLimit` from the configuration (3). LuckPerms examples:
 
 ```
 /lp group default permission set minetv.limit.2 true
@@ -203,114 +205,139 @@ Windows — библиотеки FFmpeg. **Мод ничего не скачив
 /lp group default permission set minetv.source.direct false
 ```
 
-Конфигурация сервера: `config/minetv-server.json` (создаётся при первом запуске; `/mtv reload` применяет всё,
-что можно применить на ходу). Экраны хранятся в папке мира и переносятся вместе с ним.
+Server configuration: `config/minetv-server.json` (created on first start; `/mtv reload` applies everything that can
+be applied at runtime). Screens are stored in the world folder and move with it.
 
-| Ключ | По умолчанию | Описание |
+| Key | Default | Description |
 |---|---|---|
-| `language` | `ru_RU` | Язык сообщений сервера для игроков без мода и консоли |
-| `screenMaterials` | `["minecraft:black_concrete"]` | Блоки, из которых можно строить экран |
-| `wandMaterial` | `minecraft:diamond_axe` | Предмет-жезл |
-| `wandRequireTag` | `false` | Работает только жезл, выданный `/mtv wand` |
-| `maxWidth`, `maxHeight` | `50`, `50` | Наибольший размер экрана в блоках |
-| `defaultScreenLimit` | `3` | Лимит экранов, если права его не задают |
-| `maxRadius`, `defaultRadius` | `64`, `24` | Наибольший радиус звука и радиус новых экранов |
-| `playlistImportLimit` | `200` | Наибольшая длина очереди |
-| `trackingRange` | `128` | В каком радиусе игроки получают состояние экрана |
-| `modDetectionTimeoutSeconds` | `5` | Сколько ждать мод у вошедшего игрока |
-| `localAutoplayFallback` | `ALL_VIEWERS_ENDED` | Правило автоперехода в LOCAL без владельца: `ALL_VIEWERS_ENDED`, `FIRST_VIEWER_ENDED`, `NEVER` |
-| `controlPerSecond`, `queueEditPerSecond`, `otherPerSecond` | `10`, `10`, `20` | Ограничение частоты пакетов от игрока |
-| `nonModded.*` | вкл. | Сообщение со ссылкой (`downloadUrl`) и контур частицами для игроков без мода |
+| `language` | `en_US` | The console language and the fallback. Every player gets server messages in the language of their client; if there is no such file, in this language, and if that is missing too, in English |
+| `screenMaterials` | `["minecraft:black_concrete"]` | Blocks a screen can be built from |
+| `wandMaterial` | `minecraft:diamond_axe` | The wand item |
+| `wandRequireTag` | `false` | Only the wand given by `/mtv wand` works |
+| `maxWidth`, `maxHeight` | `50`, `50` | The largest screen size in blocks |
+| `defaultScreenLimit` | `3` | Screen limit when permissions set none |
+| `maxRadius`, `defaultRadius` | `64`, `24` | The largest audio radius and the radius of new screens |
+| `playlistImportLimit` | `200` | The longest queue |
+| `trackingRange` | `128` | Radius in which players receive a screen's state |
+| `modDetectionTimeoutSeconds` | `5` | How long to wait for the mod of a joining player |
+| `localAutoplayFallback` | `ALL_VIEWERS_ENDED` | Autoplay rule in LOCAL when the owner is away: `ALL_VIEWERS_ENDED`, `FIRST_VIEWER_ENDED`, `NEVER` |
+| `controlPerSecond`, `queueEditPerSecond`, `otherPerSecond` | `10`, `10`, `20` | Packet rate limits per player |
+| `nonModded.*` | on | Message with a link (`downloadUrl`) and particle outline for players without the mod |
 
-## Поддержка ОС и FFmpeg
+## Operating systems and FFmpeg
 
-Видео декодирует FFmpeg **8.1** (библиотеки `avutil 60`, `avcodec 62`, `avformat 62`, `swscale 9`,
-`swresample 6`, `avfilter 11`), подключённый напрямую через Java FFM.
+Video is decoded by FFmpeg **8.1** (libraries `avutil 60`, `avcodec 62`, `avformat 62`, `swscale 9`,
+`swresample 6`, `avfilter 11`), called directly through Java FFM.
 
-| ОС | FFmpeg | GPU-декодирование |
+| OS | FFmpeg | Hardware decoding |
 |---|---|---|
-| **Windows x86-64** | Встроен в мод (сборка LGPL, см. THIRD_PARTY_NOTICES) — ничего ставить не нужно | d3d11va (выключено по умолчанию) |
-| **Linux** | Системный FFmpeg 8.x | нет, только процессор |
-| **macOS** | Системный FFmpeg 8.x (Homebrew/MacPorts) | нет, только процессор |
+| **Windows x86-64** | Bundled with the mod (an LGPL build, see THIRD_PARTY_NOTICES); nothing to install | d3d11va (off by default) |
+| **Linux** | System FFmpeg 8.x | no, CPU only |
+| **macOS** | System FFmpeg 8.x (Homebrew/MacPorts) | no, CPU only |
 
-Мод ищет библиотеки с **точно этими основными версиями**: в папке из `ffmpegLibraryPath`, затем в системном пути
-поиска библиотек, затем в стандартных папках (`/usr/lib/x86_64-linux-gnu`, `/usr/lib/aarch64-linux-gnu`,
-`/usr/lib64`, `/usr/lib`, `/usr/local/lib`; на macOS — `/opt/homebrew/lib`, `/usr/local/lib`, `/opt/local/lib`).
-Найденная библиотека или причина отказа пишется в лог (`MineTV/ffmpeg`). Если FFmpeg не найден, игра не падает:
-экраны показывают «Воспроизведение видео недоступно: FFmpeg не найден», а меню, очередь и серверная часть
-работают.
+The mod looks for libraries with **exactly these major versions**: in the `ffmpegLibraryPath` folder, then in the
+system library search path, then in the usual folders (`/usr/lib/x86_64-linux-gnu`, `/usr/lib/aarch64-linux-gnu`,
+`/usr/lib64`, `/usr/lib`, `/usr/local/lib`; on macOS `/opt/homebrew/lib`, `/usr/local/lib`, `/opt/local/lib`). The
+library found, or the reason none was, goes to the log (`MineTV/ffmpeg`). Without FFmpeg the game does not crash:
+screens show "Video playback is unavailable: FFmpeg not found", while the menu, the queue and the server part work.
 
-Как поставить FFmpeg 8:
+How to install FFmpeg 8:
 
-- **macOS:** `brew install ffmpeg` (Homebrew) и проверьте, что `ffmpeg -version` показывает 8.x.
-- **Linux с пакетом FFmpeg 8.x** (например, Arch Linux и другие дистрибутивы со свежими пакетами): установите
-  пакет `ffmpeg` (или только его библиотеки) и проверьте `ffmpeg -version` — должна быть 8.x.
-- **Ubuntu / Debian**, где в репозитории FFmpeg 6 или 7: эти версии **не подходят** (другие основные версии
-  библиотек). Варианты: более новая версия дистрибутива; сторонний репозиторий с FFmpeg 8; или собрать
-  разделяемые библиотеки самостоятельно:
+- **macOS:** `brew install ffmpeg` (Homebrew), then check that `ffmpeg -version` shows 8.x.
+- **Linux with an FFmpeg 8.x package** (for example Arch Linux and other distributions with recent packages):
+  install the `ffmpeg` package (or just its libraries) and check that `ffmpeg -version` shows 8.x.
+- **Ubuntu / Debian** with FFmpeg 6 or 7 in the repository: these versions **do not work** (other library major
+  versions). Options: a newer distribution release; a third-party repository with FFmpeg 8; or build the shared
+  libraries yourself:
   ```
   wget https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz && tar xf ffmpeg-8.1.2.tar.xz && cd ffmpeg-8.1.2
   ./configure --prefix=$HOME/ffmpeg8 --enable-shared --disable-static --disable-programs --disable-doc
   make -j$(nproc) && make install
   ```
-  и указать `$HOME/ffmpeg8/lib` в `ffmpegLibraryPath`.
+  and set `ffmpegLibraryPath` to `$HOME/ffmpeg8/lib`.
 
-Проверить результат: `/mtvclient status` в игре или строку `MineTV/ffmpeg` в `logs/latest.log`.
+To check: `/mtvclient status` in the game, or the `MineTV/ffmpeg` line in `logs/latest.log`.
 
-## Совместимость
+## Compatibility
 
-| Мод | Статус |
+| Mod | Status |
 |---|---|
-| **Sodium** 0.9.x | Поддерживается; экраны проверены на OpenGL и Vulkan |
-| **Iris** 1.11.x | Поддерживается **только на OpenGL** (сам Iris на Vulkan в 26.2 не запускается). Экран рисуется программой шейдер-пака для светящихся сущностей: виден и ярок ночью, не мерцает; проверено с Complementary Reimagined |
-| **Mod Menu** | Кнопка «Настроить» открывает настройки MineTV |
-| **LuckPerms** (и другие провайдеры fabric-permissions-api) | Права и мета-ключ `minetv-limit` |
-| Плагин MineTV для Paper | Тот же сетевой протокол (v2): клиент с модом работает с сервером Paper, где стоит плагин той же версии протокола. Мод 1.0.0-beta.1 (протокол v1) с сервером v2 не работает и получает сообщение «обновите мод» |
+| **Sodium** 0.9.x | Supported; screens checked on OpenGL and Vulkan |
+| **Iris** 1.11.x | Supported **on OpenGL only** (Iris itself does not start on Vulkan in 26.2). A screen is drawn with the shader pack's program for emissive entities: visible, bright at night, no flicker; checked with Complementary Reimagined |
+| **Mod Menu** | The "Configure" button opens the MineTV settings |
+| **LuckPerms** (and other fabric-permissions-api providers) | Permissions and the `minetv-limit` meta key |
+| MineTV plugin for Paper | The same network protocol (v2): a client with the mod works on a Paper server with the plugin of the same protocol version. Mod 1.0.0-beta.1 (protocol v1) does not work with a v2 server and gets an "update the mod" message |
 
-## Известные ограничения
+## Languages and translations
 
-- **GPU-декодирование выключено по умолчанию.** Декодированный кадр всё равно копируется из видеопамяти в
-  оперативную, поэтому процессор оно разгружает не всегда (в замерах на 1080p60 — наоборот, больше). Каждый экран с
-  GPU-декодированием держит пул из 20 кадров в видеопамяти (≈ 65 МБ на 1080p H.264). Включайте, если процессор не
-  справляется.
-- GPU-декодирование есть только на Windows (d3d11va). На Linux и macOS декодирует процессор.
-- На Linux и macOS нужен системный FFmpeg **ровно 8.x**; FFmpeg 6 и 7 не подходят. Эти платформы не проверялись на
-  реальном железе, только логика поиска библиотек.
-- Iris работает только на OpenGL.
-- Источники с DRM (Netflix и т. п.), приватные и удалённые видео, видео с ограничением по возрасту или только для
-  подписчиков не воспроизводятся — экран показывает ошибку с причиной.
-- YouTube периодически меняет сайт; извлечение ссылок (NewPipeExtractor) может сломаться до обновления мода.
-- Задержка трансляций не меньше трёх сегментов HLS (обычно 6–12 с) и не меньше 8 с на экранах SHARED и
-  BROADCAST (`liveLatencyTarget` на экранах LOCAL).
-  Если канал выкладывает сегменты с опозданием (так бывает у каналов Twitch: до 25 с после их времени), задержка
-  увеличивается: опоздание + один сегмент + 1,5 с, с округлением вверх до 5 с (для такого канала — 30 с). Её
-  выбирают один раз на трансляцию и считают по времени сервера, поэтому на экранах SHARED и BROADCAST она у всех
-  клиентов совпадает (кроме редкого случая, когда опоздание лежит в десятых долях секунды от границы шага 5 с;
-  задержку, выбранную сервером, отложили до следующей версии протокола — docs/PROTOCOL_BACKLOG.md).
-- Видеокодеки встроенного FFmpeg: H.264, HEVC, VP9, VP8 и AV1 (AV1 — только программно через libaom, тяжело для
-  1080p60). Варианты в кодеках, которые FFmpeg не декодирует, не выбираются; в «Авто» при равном качестве
-  берётся H.264. Если у источника нет ни одного подходящего варианта, экран пишет «Видео в кодеке, который MineTV
-  не умеет декодировать».
-- Если видео или трансляция открылись, но за 20 с не показали ни одного кадра, экран пишет «Нет изображения» вместо
-  чёрного экрана; подробности — в `/mtvclient debug` и в логе.
-- Субтитры — только текстовые (WebVTT, SRT, mov_text, ASS/SSA без оформления); графические (PGS, DVB, VobSub) не
-  показываются.
-- На OpenGL каждый созданный и удалённый экран оставляет около 0,5 МБ памяти процесса (по замерам — память драйвера
-  OpenGL; на Vulkan роста нет). Заметно только после сотен пересозданий экранов за одну игровую сессию.
-- Игроки без мода видят только контур экрана частицами.
-- Видео 1440p/2160p заметно нагружает процессор при программном декодировании; по умолчанию предел — 1080p.
+English is the main language of the mod and the default. The interface (menu, settings, on-screen messages) and
+the server messages (chat, action bar, command errors, denials) are translated into 10 languages:
 
-## Сборка из исходников
+| Language | Client (`assets/minetv/lang`) | Server (`config/minetv/lang`) | Translation |
+|---|---|---|---|
+| English | `en_us` | `en_US` | author |
+| Русский | `ru_ru` | `ru_RU` | author |
+| Українська | `uk_ua` | `uk_UA` | machine |
+| Deutsch | `de_de` | `de_DE` | machine |
+| Français | `fr_fr` | `fr_FR` | machine |
+| Español | `es_es` | `es_ES` | machine |
+| Português (Brasil) | `pt_br` | `pt_BR` | machine |
+| Polski | `pl_pl` | `pl_PL` | machine |
+| 简体中文 | `zh_cn` | `zh_CN` | machine |
+| 日本語 | `ja_jp` | `ja_JP` | machine |
 
-Нужен JDK 25.
+- The client interface follows the language chosen in Minecraft, and English for a language without a translation.
+- The server sends every player its messages in the language of that player's client. Another country of the same
+  language gets the bundled file of that language (for example `de_at` → `de_DE`, `pt_pt` → `pt_BR`,
+  `es_mx` → `es_ES`, `zh_tw` → `zh_CN`). Without a matching file, the `language` from the configuration is used,
+  and English when that is missing too. The console uses the configured language. A server can add a language as a
+  file in `config/minetv/lang/`; missing keys come from English.
+- Command names (`/mtv`, `/minetv`, `/mtvclient`) and permissions (`minetv.*`) are not translated.
+
+All translations except English and Russian are machine translations. If you spot a mistake or an awkward phrase,
+please report it in [GitHub Issues](https://github.com/CHUBURNET/mineTvMod/issues).
+
+## Known limitations
+
+- **Hardware decoding is off by default.** The decoded frame is still copied from video memory to system memory,
+  so it does not always take load off the CPU (in measurements at 1080p60 it used more). Every screen with hardware
+  decoding keeps a pool of 20 frames in video memory (≈ 65 MB at 1080p H.264). Turn it on if the CPU cannot keep up.
+- Hardware decoding exists on Windows only (d3d11va). On Linux and macOS the CPU decodes.
+- Linux and macOS need a system FFmpeg of **exactly 8.x**; FFmpeg 6 and 7 do not work. These platforms were not
+  tested on real hardware, only the library lookup logic.
+- Iris works on OpenGL only.
+- DRM sources (Netflix etc.), private and deleted videos, age-restricted or subscriber-only videos do not play; the
+  screen shows an error with the reason.
+- YouTube changes its site from time to time; link extraction (NewPipeExtractor) may break until the mod is updated.
+- The live latency is at least three HLS segments (usually 6–12 s) and at least 8 s on SHARED and BROADCAST screens
+  (`liveLatencyTarget` on LOCAL screens). If a channel publishes segments late (Twitch channels do, up to 25 s after
+  their time), the latency grows to the delay + one segment + 1.5 s, rounded up to 5 s (30 s for such a channel). It
+  is chosen once per stream and computed on the server clock, so on SHARED and BROADCAST screens it is the same on
+  every client (except in the rare case where the delay is within tenths of a second of a 5 s step; a latency chosen
+  by the server is deferred to the next protocol version, see [docs/PROTOCOL_BACKLOG.md](docs/PROTOCOL_BACKLOG.md)).
+- Video codecs of the bundled FFmpeg: H.264, HEVC, VP9, VP8 and AV1 (AV1 in software only, through libaom, which is
+  heavy at 1080p60). Variants in codecs FFmpeg cannot decode are never chosen; at equal quality "Auto" takes H.264.
+  If a source has no suitable variant at all, the screen says "The stream uses a video codec MineTV cannot decode".
+- If a video or stream opened but showed no frame in 20 s, the screen says "No picture" instead of staying black;
+  details are in `/mtvclient debug` and in the log.
+- Subtitles: text only (WebVTT, SRT, mov_text, ASS/SSA without styling); image subtitles (PGS, DVB, VobSub) are not
+  shown.
+- On OpenGL every created and deleted screen leaves about 0.5 MB of process memory (measured: OpenGL driver memory;
+  no growth on Vulkan). It becomes noticeable only after hundreds of screen re-creations in one game session.
+- Players without the mod see only the particle outline of a screen.
+- 1440p/2160p video loads the CPU heavily with software decoding; the default limit is 1080p.
+
+## Building from source
+
+JDK 25 is required.
 
 ```
 ./gradlew build
 ```
 
-Готовый мод — `build/libs/minetv-<версия>.jar` (без суффиксов `-sources`). Модульные тесты запускаются в `build`;
-сетевые тесты — отдельно: `./gradlew test -Dminetv.test.network=true` (ссылки для тестов Twitch задаются
-свойствами, например `-Dminetv.tw.vod=https://www.twitch.tv/videos/<id>` и
-`-Dminetv.tw.live=https://www.twitch.tv/<канал>`; без них тесты записи и трансляции пропускаются).
+The mod is `build/libs/minetv-<version>.jar` (the one without a `-sources` suffix). Unit tests run in `build`;
+network tests run separately: `./gradlew test -Dminetv.test.network=true` (Twitch test links are set with
+properties, for example `-Dminetv.tw.vod=https://www.twitch.tv/videos/<id>` and
+`-Dminetv.tw.live=https://www.twitch.tv/<channel>`; without them the VOD and live tests are skipped).
 
-Запуск: `./gradlew runClient` и `./gradlew runServer`.
+Run: `./gradlew runClient` and `./gradlew runServer`.

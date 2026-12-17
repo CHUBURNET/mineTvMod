@@ -37,7 +37,7 @@
       "invalid_index": "<prefix> <red>There is no item with that number.",
       "unknown_item": "<prefix> <red>That item is no longer in the queue.",
       "nothing_playing": "<prefix> <red>Nothing is playing.",
-      "live": "<prefix> <red>Live streams cannot be seeked.",
+      "live": "<prefix> <red>Pause, seek and speed are not available for live streams.",
       "invalid_value": "<prefix> <red>Value out of range.",
       "invalid_name": "<prefix> <red>Invalid name (1-64 characters).",
       "name_taken": "<prefix> <red>A screen with that name already exists.",
@@ -55,7 +55,7 @@
     }
   },
   "cmd": {
-    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>commands (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>- get the wand; left/right click = point 1/2</gray>\n<white>/mtv create [name]</white> <gray>- create a screen from the selection</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- delete a screen</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- list and details</gray>\n<white>/mtv url <link></white> <gray>- replace the queue and play</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- queue</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit</white> <gray>- screen settings</gray>\n<white>/mtv rename|flip|rotate|lock|unlock|trust|untrust</white> <gray>- screen management</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- personal settings (mod required)</gray>\n<gray>Without <white>--screen <id|name></white> the screen you look at is used.</gray>",
+    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>commands (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>- get the wand; left/right click = point 1/2</gray>\n<white>/mtv create [name]</white> <gray>- create a screen from the selection</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- delete a screen</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- list and details</gray>\n<white>/mtv url <link></white> <gray>- replace the queue and play</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- queue</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- screen settings</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- screen management</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- personal settings (mod required)</gray>\n<gray>Without <white>--screen <id|name></white> the screen you look at is used.</gray>",
     "players-only": "<prefix> <red>Only players can use this command.",
     "wand-given": "<prefix> <green>Wand given. Left-click: point 1, right-click: point 2.",
     "created": "<prefix> <green>Screen <white><name></white> (<width>×<height>, facing <facing>) created!",
@@ -69,7 +69,7 @@
     "info": "<prefix> <aqua><bold><name></bold></aqua> <dark_gray><id></dark_gray>\n<gray>Owner: <white><owner></white>  World: <white><world></white>\n<gray>Blocks: <white><x1> <y1> <z1></white> → <white><x2> <y2> <z2></white> (<white><width>×<height></white>, facing <white><facing></white>)\n<gray>Mode: <white><mode></white>  Loop: <white><loop></white>  Shuffle: <white><shuffle></white>  Autoplay: <white><autoplay></white>\n<gray>Audio: <white><audio></white>, radius <white><radius></white>  Fit: <white><fit></white>  Rotation: <white><rotation>°</white>  Locked: <white><locked></white> (trusted: <trusted>)\n<gray>Queue: <white><queue></white>  State: <white><state></white> ×<speed>\n<gray>Now: <white><current></white> <dark_gray>[<position>]</dark_gray>",
     "renamed": "<prefix> <green>Screen renamed to <white><name></white>.",
     "flipped": "<prefix> <green>Picture side: <white><facing></white>.",
-    "rotated": "<prefix> <green>Picture rotation: <white><degrees>°</white>.",
+    "rotated": "<prefix> <green>Picture of <white><name></white> rotated to <white><degrees>°</white>.",
     "locked": "<prefix> <green>Screen locked.",
     "unlocked": "<prefix> <green>Screen unlocked.",
     "trusted": "<prefix> <green><white><player></white> can now control <white><name></white>.",
@@ -88,7 +88,7 @@
     "played": "<prefix> <green>Playing.",
     "paused": "<prefix> <green>Paused.",
     "next": "<prefix> <green>Next item.",
-    "prev": "<prefix> <green>Previous item.",
+    "prev": "<prefix> <green>Current item restarted.",
     "seeked": "<prefix> <green>Seeked to <white><time></white>.",
     "speed": "<prefix> <green>Speed: <white>×<speed></white>.",
     "mode": "<prefix> <green>Mode: <white><value></white>.",
@@ -111,5 +111,25 @@
     "specify-screen": "<prefix> <red>Specify a screen: <white>--screen <id|name></white>.",
     "not-looking": "<prefix> <red>Look at a screen (within 64 blocks) or use <white>--screen</white>.",
     "reloaded": "<prefix> <green>Configuration and language reloaded."
+  },
+  "values": {
+    "enabled": "on",
+    "disabled": "off",
+    "live": "live",
+    "state": {
+      "idle": "idle",
+      "playing": "playing",
+      "paused": "paused",
+      "waiting_next": "waiting for the next item",
+      "error": "error"
+    },
+    "facing": {
+      "down": "down",
+      "up": "up",
+      "north": "north",
+      "south": "south",
+      "west": "west",
+      "east": "east"
+    }
   }
 }

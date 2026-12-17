@@ -283,9 +283,9 @@ public final class FabricClientHooks {
                     src.sendFeedback(Component.translatable("minetv.status.state", session.state().name()));
                     HelloAck ack = session.helloAck();
                     if (ack != null) {
-                        src.sendFeedback(Component.literal("HelloAck: max " + ack.maxWidth() + "x" + ack.maxHeight()
-                                + ", radius " + ack.maxRadius() + ", sources 0x" + Integer.toHexString(ack.allowedSources())
-                                + ", playlist " + ack.playlistImportLimit()));
+                        src.sendFeedback(Component.translatable("minetv.status.limits", ack.maxWidth(), ack.maxHeight(),
+                                ack.maxRadius(), "0x" + Integer.toHexString(ack.allowedSources()),
+                                ack.playlistImportLimit()));
                     }
                     if (session.clock().isSynced()) {
                         src.sendFeedback(Component.translatable("minetv.status.clock",
@@ -295,8 +295,10 @@ public final class FabricClientHooks {
                         src.sendFeedback(Component.translatable("minetv.status.clock_pending"));
                     }
                     src.sendFeedback(Component.translatable("minetv.status.screens", session.screens().all().size()));
-                    src.sendFeedback(Component.literal("FFmpeg: " + (NativeFfmpeg.get() != null ? "loaded"
-                            : NativeFfmpeg.done() ? "unavailable (" + NativeFfmpeg.failure() + ")" : "loading")));
+                    src.sendFeedback(NativeFfmpeg.get() != null ? Component.translatable("minetv.status.ffmpeg_loaded")
+                            : NativeFfmpeg.done()
+                            ? Component.translatable("minetv.status.ffmpeg_unavailable", NativeFfmpeg.failure())
+                            : Component.translatable("minetv.status.ffmpeg_loading"));
                     for (String line : PLAYERS.describe()) {
                         src.sendFeedback(Component.literal(line));
                     }

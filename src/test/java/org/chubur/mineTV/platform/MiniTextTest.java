@@ -15,6 +15,7 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 import org.chubur.mineTV.platform.fabric.server.Messages;
 import org.chubur.mineTV.platform.fabric.server.MiniText;
+import org.chubur.mineTV.server.config.LanguageMatch;
 import org.junit.jupiter.api.Test;
 
 /** The MiniMessage subset renderer and the bundled server language files. */
@@ -98,14 +99,32 @@ class MiniTextTest {
                 .command());
     }
 
+    /** @return every {@code <...>} of a text (tags and placeholders), sorted */
+    private static List<String> tags(String text) {
+        List<String> out = new ArrayList<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("<[^<>]*>").matcher(text);
+        while (m.find()) {
+            out.add(m.group());
+        }
+        out.sort(null);
+        return out;
+    }
+
     @Test
-    void bundledLanguagesHaveTheSameKeys() {
-        Map<String, String> ru = Messages.bundled("ru_RU");
-        Map<String, String> en = Messages.bundled("en_US");
-        assertTrue(ru.size() > 50, "ru keys: " + ru.size());
-        assertEquals(en.keySet(), ru.keySet());
-        for (Map.Entry<String, String> e : en.entrySet()) {
-            MiniText.render(e.getValue(), Map.of()); // every text renders
+    void bundledLanguagesHaveTheSameKeysTagsAndPlaceholders() {
+        Map<String, String> en = Messages.bundled(LanguageMatch.ENGLISH);
+        assertTrue(en.size() > 50, "en keys: " + en.size());
+        assertEquals(10, LanguageMatch.BUNDLED.size());
+        for (String language : LanguageMatch.BUNDLED) {
+            Map<String, String> tr = Messages.bundled(language);
+            assertEquals(en.keySet(), tr.keySet(), language);
+            for (Map.Entry<String, String> e : en.entrySet()) {
+                String text = tr.get(e.getKey());
+                assertEquals(tags(e.getValue()), tags(text), language + ": " + e.getKey());
+                assertEquals(e.getValue().split("\n", -1).length, text.split("\n", -1).length,
+                        language + ": lines of " + e.getKey());
+                MiniText.render(text, Map.of()); // every text renders
+            }
         }
     }
 

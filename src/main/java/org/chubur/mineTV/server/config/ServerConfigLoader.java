@@ -118,7 +118,7 @@ public final class ServerConfigLoader {
                 (float) clamp(number(c, "nonModded.particleSize", 1.0), 0.01, 4.0, "nonModded.particleSize", warn));
 
         return new ServerConfig(
-                string(c, "language", "ru_RU"),
+                string(c, "language", LanguageMatch.ENGLISH),
                 bool(c, "debug", false),
                 Set.copyOf(materials),
                 wand,
