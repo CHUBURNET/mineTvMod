@@ -7,7 +7,6 @@ import java.io.InputStream;
 import java.net.http.HttpResponse;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -37,12 +36,27 @@ public final class HttpSource implements Closeable {
     /** Forward seeks up to this distance read and discard instead of opening a new request. */
     static final long SKIP_LIMIT = 256 * 1024;
     private static final int RETRIES = 3;
+    /** opening: several pooled connections may be stale at once (players closed mid-download) */
+    private static final int CONNECT_RETRIES = 6;
     private static final Pattern CONTENT_RANGE = Pattern.compile("bytes\\s+(\\d+)-(\\d+)/(\\d+|\\*)");
-    private static final ScheduledExecutorService WATCHDOG = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "MineTV HTTP watchdog");
-        t.setDaemon(true);
-        return t;
-    });
+    /**
+     * One stall timer per blocking read, cancelled when the read returns. Cancelled timers are removed at once:
+     * by default the executor keeps them queued until their delay ends, each holding its source (stream and
+     * buffers) for {@link #STALL_MS} — thousands per second while playing, which filled the heap in the player
+     * churn stress test.
+     */
+    private static final ScheduledExecutorService WATCHDOG = watchdog();
+
+    private static ScheduledExecutorService watchdog() {
+        java.util.concurrent.ScheduledThreadPoolExecutor e = new java.util.concurrent.ScheduledThreadPoolExecutor(1,
+                r -> {
+                    Thread t = new Thread(r, "MineTV HTTP watchdog");
+                    t.setDaemon(true);
+                    return t;
+                });
+        e.setRemoveOnCancelPolicy(true);
+        return e;
+    }
 
     private final String url;
     private final Map<String, String> headers;
@@ -94,7 +108,22 @@ public final class HttpSource implements Closeable {
 
     /** Connects at the current position (to fail early on 403/404); a no-op when already connected. */
     public void connect() throws IOException, InterruptedException {
-        ensureOpen();
+        // A pooled keep-alive connection the server has already closed fails at once ("header parser received
+        // no bytes"): retry like a read does, but never an HTTP status (403/404 must fail the open).
+        for (int attempt = 0; ; attempt++) {
+            try {
+                ensureOpen();
+                return;
+            } catch (Http.StatusException e) {
+                throw e;
+            } catch (IOException e) {
+                if (closed || attempt >= CONNECT_RETRIES) {
+                    throw e;
+                }
+                dropStream();
+                Thread.sleep(Math.min(400L, 25L << attempt));
+            }
+        }
     }
 
     /**

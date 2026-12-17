@@ -195,7 +195,9 @@ public final class FfmpegHttpIo {
         public void close() {
             closed = true;
             if (!ctx.equals(MemorySegment.NULL)) {
-                SESSIONS.remove(ctx.address());
+                // The context is already freed: a new player may have got the same address and installed its
+                // own session meanwhile, which must stay (its io_open would fail with EPERM otherwise).
+                SESSIONS.remove(ctx.address(), this);
             }
             for (Stream s : streams.values()) {
                 closeStream(s);

@@ -225,7 +225,7 @@ test {
     systemProperty "minetv.test.scheme", System.getProperty("minetv.test.scheme", "https")
     System.properties.findAll { String s = it.key.toString(); s.startsWith("minetv.yt.") || s.startsWith("minetv.tw.") || s.startsWith("minetv.hwmem.") }.each { k, v -> systemProperty k.toString(), v.toString() }
     systemProperty "minetv.test.closePause", System.getProperty("minetv.test.closePause", "0")
-    ["minetv.test.switchQualities", "minetv.test.switchRounds", "minetv.test.switchSeed", "minetv.test.leakCycles", "minetv.test.leakResolve", "minetv.video.threads", "minetv.test.hwSeconds", "minetv.test.hwmem", "jdk.nio.maxCachedBufferSize"].each { k ->
+    ["minetv.test.switchQualities", "minetv.test.switchRounds", "minetv.test.switchSeed", "minetv.test.leakCycles", "minetv.test.leakResolve", "minetv.video.threads", "minetv.test.hwSeconds", "minetv.test.hwmem", "jdk.nio.maxCachedBufferSize", "minetv.test.stress", "minetv.test.stressCycles", "minetv.test.stressSeed", "minetv.test.ffmpegCli"].each { k ->
         if (System.getProperty(k)) {
             systemProperty k, System.getProperty(k)
         }

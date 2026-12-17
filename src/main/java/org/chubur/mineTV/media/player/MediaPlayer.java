@@ -1,6 +1,7 @@
 package org.chubur.mineTV.media.player;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
@@ -220,10 +221,11 @@ public final class MediaPlayer implements AutoCloseable {
     /** HTTP status of the last failed request of an input (403/410: the resolved URL expired), 0 if none. */
     private volatile int httpStatus;
     /**
-     * Native abort flag read by FFmpeg's interrupt callback (non-zero = abort blocking I/O). Kept by this player
-     * for its whole life, so FFmpeg can never read freed memory through it.
+     * Native abort flag read by FFmpeg's interrupt callback: a C string, empty while playing and {@code "\1"}
+     * once closing ({@link #INTERRUPT_FN} returns its length). Kept by this player for its whole life, so FFmpeg
+     * can never read freed memory through it.
      */
-    private final MemorySegment abortFlag = Arena.ofAuto().allocate(JAVA_INT);
+    private final MemorySegment abortFlag = Arena.ofAuto().allocate(8);
     private final FrameQueue frames = new FrameQueue(FRAME_SLOTS);
     private final PacketQueue<MemorySegment> videoPackets;
     private final PacketQueue<MemorySegment> audioPackets;
@@ -878,7 +880,7 @@ public final class MediaPlayer implements AutoCloseable {
         if (!closing.compareAndSet(false, true)) {
             return;
         }
-        abortFlag.set(JAVA_INT, 0, 1);
+        abortFlag.set(JAVA_BYTE, 0, (byte) 1);
         state = State.CLOSED;
         videoPackets.close();
         audioPackets.close();
@@ -891,27 +893,13 @@ public final class MediaPlayer implements AutoCloseable {
     // ================================================================== demux thread
 
     /**
-     * The one interrupt-callback stub of all players, in the global arena: a stub allocated per input and freed
-     * with it could still be entered by FFmpeg (it copies the callback into nested contexts and calls it from
-     * its own threads), which crashes the JVM. The per-player state is the {@code opaque} flag.
+     * The interrupt callback of every format context: the C library's {@code strlen}, applied to
+     * {@link #abortFlag}, so FFmpeg's checks (thousands per second inside the HLS demuxer) never call into Java.
+     * A Java upcall stub here crashed the JVM (EXCEPTION_ACCESS_VIOLATION / heap or stack corruption, no
+     * hs_err) after ~100 HLS players were opened and closed; a native callback did not (PLAN.md, beta.3).
      */
-    private static final MemorySegment INTERRUPT_STUB;
-
-    static {
-        try {
-            MethodHandle check = MethodHandles.lookup().findStatic(MediaPlayer.class, "interruptCheck",
-                    MethodType.methodType(int.class, MemorySegment.class));
-            INTERRUPT_STUB = Linker.nativeLinker().upcallStub(check, FunctionDescriptor.of(JAVA_INT, ADDRESS),
-                    Arena.global());
-        } catch (ReflectiveOperationException e) {
-            throw new ExceptionInInitializerError(e);
-        }
-    }
-
-    @SuppressWarnings("unused") // called from native code through the upcall stub
-    private static int interruptCheck(MemorySegment opaque) {
-        return opaque.equals(MemorySegment.NULL) ? 0 : opaque.reinterpret(4).get(JAVA_INT, 0);
-    }
+    private static final MemorySegment INTERRUPT_FN = Linker.nativeLinker().defaultLookup().find("strlen")
+            .orElseThrow(() -> new ExceptionInInitializerError("no strlen in the C library"));
 
     /**
      * Keeps the first HTTP client error of any input: with separate video and audio inputs, the input that did
@@ -1237,7 +1225,7 @@ public final class MediaPlayer implements AutoCloseable {
             FfmpegHttpIo.Session http = null;
             try {
                 ctx = ff.formatAllocContext();
-                ctx.set(ADDRESS, FfmpegLayouts.FMT_INTERRUPT_CALLBACK, INTERRUPT_STUB);
+                ctx.set(ADDRESS, FfmpegLayouts.FMT_INTERRUPT_CALLBACK, INTERRUPT_FN);
                 ctx.set(ADDRESS, FfmpegLayouts.FMT_INTERRUPT_CALLBACK + 8, abortFlag);
                 MemorySegment dict = arena.allocate(ADDRESS);
                 dict.set(ADDRESS, 0, MemorySegment.NULL);
@@ -1473,7 +1461,7 @@ public final class MediaPlayer implements AutoCloseable {
 
         private void shutdown(boolean ownsDecoders) {
             closing.set(true);
-            abortFlag.set(JAVA_INT, 0, 1);
+            abortFlag.set(JAVA_BYTE, 0, (byte) 1);
             videoPackets.close();
             audioPackets.close();
             frames.close();
