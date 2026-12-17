@@ -27,7 +27,7 @@ public final class LiveLatency {
     }
 
     /**
-     * @param targetMs       the client's {@code liveLatencyTarget}
+     * @param targetMs       the minimum: 8 s on SHARED and BROADCAST screens, the client's {@code liveLatencyTarget} on LOCAL ones
      * @param segmentMs      typical segment duration (0 unknown)
      * @param publishDelayMs publication delay on the server clock (≤ 0: none or unknown)
      * @return the configured target and at least three segments; if the newest segment can be older than that

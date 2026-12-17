@@ -41,11 +41,15 @@ public final class ClientConfig {
     public int maxDecodeResolution = 1080;
     public int maxRenderDistance = 64;
     public int maxActiveScreens = 4;
+    /** The minimum live latency of SHARED and BROADCAST screens, the same on every client. */
+    public static final int DEFAULT_LIVE_LATENCY_MS = 8_000;
     /**
-     * Minimum live latency in ms: a live stream is shown at PDT {@code serverNow − max(liveLatencyTarget,
-     * 3 × segment duration)}, so streams with long segments are delayed more (PLAN.md §7, M5).
+     * Minimum live latency in ms for LOCAL screens only: a live stream is shown at PDT {@code serverNow −
+     * max(minimum, 3 × segment duration, publication delay rounded up)} (PLAN.md §7, M5, beta.3). SHARED and
+     * BROADCAST screens ignore it and use {@link #DEFAULT_LIVE_LATENCY_MS}, so that every client shows the same
+     * moment of the stream.
      */
-    public int liveLatencyTarget = 8_000;
+    public int liveLatencyTarget = DEFAULT_LIVE_LATENCY_MS;
     /** global MineTV volume, percent 0..100 (on top of Minecraft's master volume) */
     public int volume = 100;
     /**

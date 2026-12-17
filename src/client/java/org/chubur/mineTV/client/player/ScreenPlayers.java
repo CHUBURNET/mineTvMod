@@ -150,8 +150,10 @@ public final class ScreenPlayers {
         boolean noPictureLogged;
         /** the live latency chosen for this player ({@link #liveLatencyMs(Playback)}), 0 before the choice */
         long liveLatencyMs;
-        /** the {@code liveLatencyTarget} it was chosen with */
+        /** the minimum it was chosen with ({@link #liveLatencyMinimum}) */
         long liveLatencyTarget;
+        /** the screen is in LOCAL mode (only there the client's own {@code liveLatencyTarget} applies) */
+        boolean localMode;
         int renderFrames;
         int uploads;
         /** frames uploaded since the player was opened (M7 measurements) */
@@ -305,6 +307,7 @@ public final class ScreenPlayers {
                 p = open(t);
                 playbacks.put(t.screenId(), p);
             }
+            p.localMode = t.mode() == PlaybackMode.LOCAL;
             if (p.player == null) {
                 if (!startPlayer(ff, p, t, local)) {
                     tickResolveReports(p, t);
@@ -619,14 +622,14 @@ public final class ScreenPlayers {
     }
 
     /**
-     * The latency this live stream is shown at ({@link LiveLatency}): the client's
-     * {@code liveLatencyTarget}, raised to three segment durations for streams with long segments (YouTube live:
+     * The latency this live stream is shown at ({@link LiveLatency}): the minimum ({@link #liveLatencyMinimum}),
+     * raised to three segment durations for streams with long segments (YouTube live:
      * 5 s segments whose newest one ends up to ~6 s before now) and behind the playlist edge for streams that
      * publish segments late (some Twitch channels: ~25 s after their PDT, so {@code now − 8 s} was never in the
      * playlist and no frame was ever shown). Segment duration and publication delay come from the resolve.
      */
     private long liveLatencyMs(Playback p) {
-        long target = liveLatencyMs();
+        long target = liveLatencyMinimum(p.localMode);
         if (p.liveLatencyMs == 0 || p.liveLatencyTarget != target) {
             p.liveLatencyTarget = target;
             p.liveLatencyMs = chooseLiveLatency(p, target);
@@ -648,7 +651,8 @@ public final class ScreenPlayers {
             delay = Math.max(1, delay + Math.round(serverOffsetMs)); // local clock → server time
         }
         long required = LiveLatency.required(target, seg, delay);
-        String key = p.opened == null ? "" : p.opened.url();
+        // per minimum too: a latency chosen in LOCAL with the client's own minimum must not stick in SHARED
+        String key = (p.opened == null ? "" : p.opened.url()) + "|" + target;
         long chosen = LiveLatency.sticky(chosenLiveLatency.getOrDefault(key, 0L), required);
         if (chosenLiveLatency.size() > 64) {
             chosenLiveLatency.clear();
@@ -661,9 +665,18 @@ public final class ScreenPlayers {
         return chosen;
     }
 
-    /** The client's {@code liveLatencyTarget} (a minimum, see {@link #liveLatencyMs(Playback)}). */
-    static long liveLatencyMs() {
-        return Long.getLong("minetv.liveLatencyMs", (long) MineTvSettings.config().liveLatencyTarget);
+    /**
+     * The minimum live latency: on SHARED and BROADCAST screens {@link ClientConfig#DEFAULT_LIVE_LATENCY_MS} for
+     * every client (their own {@code liveLatencyTarget} would put them seconds apart; the server does not choose
+     * one yet, docs/PROTOCOL_BACKLOG.md), on LOCAL screens the client's {@code liveLatencyTarget}. The developer
+     * property {@code -Dminetv.liveLatencyMs} overrides both.
+     */
+    static long liveLatencyMinimum(boolean local) {
+        Long override = Long.getLong("minetv.liveLatencyMs");
+        if (override != null) {
+            return override;
+        }
+        return local ? MineTvSettings.config().liveLatencyTarget : ClientConfig.DEFAULT_LIVE_LATENCY_MS;
     }
 
     /**
@@ -1606,7 +1619,7 @@ public final class ScreenPlayers {
         String actual = clock == SmoothedClock.NONE || Double.isNaN(serverNowMs) ? "-"
                 : String.format(Locale.ROOT, "%.1f s", (serverNowMs - p.liveEpochMs - clock / 1000.0) / 1000.0);
         return String.format(Locale.ROOT, "latency %s (target %.1f s, minimum %.1f s)", actual,
-                liveLatencyMs(p) / 1000.0, liveLatencyMs() / 1000.0);
+                liveLatencyMs(p) / 1000.0, liveLatencyMinimum(p.localMode) / 1000.0);
     }
 
     /**

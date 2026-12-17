@@ -1,8 +1,13 @@
-# Proposed protocol changes
+# Protocol backlog
 
-Proposals only; PROTOCOL.md is unchanged until the owner adopts them.
+Ideas for a later protocol version. **Deferred** — none of them is waiting for a decision now; PROTOCOL.md is
+unchanged. New proposals that need a decision still go to `PROTOCOL_CHANGES.md` (PROTOCOL.md, preamble).
 
-## 1. Server-chosen live latency (after 1.0.0-beta.3)
+## 1. Server-chosen live latency — deferred to the next protocol version (decided after 1.0.0-beta.3)
+
+Status: **deferred**. Meanwhile (1.0.0-beta.3) SHARED and BROADCAST screens use the fixed 8 s minimum on every
+client and `liveLatencyTarget` applies to LOCAL screens only, which removes the second case below; the first
+(a publication delay at a 5 s step) remains.
 
 **Problem.** A live item is shown at PDT `serverNow − latency`, and every client chooses `latency` on its own:
 its `liveLatencyTarget` (client config, MOD_PROMPT §4) and, since beta.3, the publication delay of the stream
@@ -10,7 +15,8 @@ its `liveLatencyTarget` (client config, MOD_PROMPT §4) and, since beta.3, the p
 the delay is measured when a new segment appears (not from one playlist snapshot), moved to server time, rounded
 up to a 5 s grid and kept for the stream (`LiveLatency`). It is still a measurement per client: if the true
 delay lies within the measurement error (≈ 0.1–0.3 s) of a grid step, two clients can pick neighbouring steps
-and show the stream 5 s apart. Two clients with different `liveLatencyTarget` values never agree.
+and show the stream 5 s apart. Two clients with different `liveLatencyTarget` values never agreed (fixed in
+beta.3 without a protocol change, see above).
 
 **Proposal.** The server owns the latency of a live item, like it owns the timeline of other items:
 
