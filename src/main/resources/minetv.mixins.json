@@ -1,17 +1,18 @@
 {
-  "required": true,
+  "required": false,
   "minVersion": "0.8",
   "package": "org.chubur.mineTV.mixin",
+  "plugin": "org.chubur.mineTV.platform.fabric.compat.MineTvMixinPlugin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "CommandsMixin",
-    "EndermanTakeBlockGoalMixin",
+    "EnderManMixin",
     "FallingBlockMixin",
     "LevelMixin",
     "PistonBaseBlockMixin",
     "ServerExplosionMixin"
   ],
   "injectors": {
-    "defaultRequire": 1
+    "defaultRequire": 0
   }
 }

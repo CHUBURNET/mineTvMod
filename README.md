@@ -6,7 +6,7 @@ A Minecraft Java (Fabric) mod that turns flat rectangles of blocks into video sc
 HLS streams and direct links to video files. Playback is synchronised between players: everyone sees the same frame
 and hears the same sound.
 
-- Minecraft **26.2** and newer, **Fabric** (Loader 0.20.1+, Fabric API), **Java 25**.
+- Minecraft **26.2** (26.2.x; other versions are not supported yet), **Fabric** (Loader 0.20.1+, Fabric API), **Java 25**.
 - The mod is needed on the client, and on the server too when it is a dedicated Fabric server. In singleplayer and
   LAN games the server part is built into the client.
 - License: **GPL-3.0-only** (see [LICENSE](LICENSE)); third-party components are listed in
@@ -259,6 +259,11 @@ How to install FFmpeg 8:
 To check: `/mtvclient status` in the game, or the `MineTV/ffmpeg` line in `logs/latest.log`.
 
 ## Compatibility
+
+**Minecraft versions.** The mod declares only the versions it was tested on (`~26.2`, that is 26.2.x). On another
+version Fabric does not start the game and names the version the mod needs, instead of crashing. Screen protection
+(against endermen, explosions, pistons, falling and other world mechanics) is built from optional hooks: if one of them
+does not fit the game, the game still starts and the log says once which protection is not available.
 
 | Mod | Status |
 |---|---|

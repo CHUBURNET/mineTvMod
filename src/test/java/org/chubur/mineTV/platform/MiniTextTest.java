@@ -9,9 +9,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 import org.chubur.mineTV.platform.fabric.server.Messages;
 import org.chubur.mineTV.platform.fabric.server.MiniText;
@@ -90,6 +96,34 @@ class MiniTextTest {
         assertEquals("https://example.com/mod", click.uri().toString());
         assertNotNull(run.style().getHoverEvent());
         assertTrue(run.style().isUnderlined());
+    }
+
+    /**
+     * MiniMessage does not resolve placeholders inside tag arguments; MiniText does. This guards the real
+     * join.download-link text of every language: the click must carry the URL, not the literal "<url>",
+     * and must survive a JSON round trip as it is sent to the client.
+     */
+    @Test
+    void downloadLinkOpensTheRealUrlInEveryLanguage() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap(); // the click event codec needs the built-in registries
+        String url = "https://modrinth.com/mod/minetv?x=1&y=2";
+        for (String language : LanguageMatch.BUNDLED) {
+            String text = Messages.bundled(language).get("join.download-link");
+            Component c = render(text, Messages.text("url", url));
+            JsonElement json = ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, c).getOrThrow();
+            Component back = ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+            List<Run> r = runs(back);
+            assertTrue(!r.isEmpty(), language);
+            for (Run run : r) {
+                ClickEvent.OpenUrl click = assertInstanceOf(ClickEvent.OpenUrl.class, run.style().getClickEvent(),
+                        language);
+                assertEquals(url, click.uri().toString(), language);
+                HoverEvent.ShowText hover = assertInstanceOf(HoverEvent.ShowText.class, run.style().getHoverEvent(),
+                        language);
+                assertEquals(url, hover.value().getString(), language);
+            }
+        }
     }
 
     @Test

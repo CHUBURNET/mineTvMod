@@ -23,8 +23,12 @@ public abstract class LevelMixin {
     private void minetv$protectSetBlock(BlockPos pos, BlockState state, int flags, int limit,
                                        CallbackInfoReturnable<Boolean> cir) {
         Level self = (Level) (Object) this;
-        if (ScreenProtection.isProtected(self, pos) && !self.getBlockState(pos).is(state.getBlock())) {
-            cir.setReturnValue(false);
+        if (ScreenProtection.isProtected(self, pos)) {
+            BlockState current = self.getBlockState(pos);
+            if (!current.is(state.getBlock())) {
+                ScreenProtection.refused(self, pos, current.getBlock());
+                cir.setReturnValue(false);
+            }
         }
     }
 

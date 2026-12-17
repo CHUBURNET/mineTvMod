@@ -2,6 +2,7 @@ package org.chubur.mineTV.platform.fabric.server;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import org.chubur.mineTV.server.screen.ScreenRegistry;
 
 /**
@@ -13,6 +14,7 @@ import org.chubur.mineTV.server.screen.ScreenRegistry;
 public final class ScreenProtection {
 
     private static final ThreadLocal<int[]> COMMAND_DEPTH = ThreadLocal.withInitial(() -> new int[1]);
+    private static final ThreadLocal<RecentRefusal> REFUSED = ThreadLocal.withInitial(RecentRefusal::new);
 
     private ScreenProtection() {
     }
@@ -45,5 +47,26 @@ public final class ScreenProtection {
             return false;
         }
         return registry.at(ServerRuntime.worldKey(level), pos.getX(), pos.getY(), pos.getZ()) != null;
+    }
+
+    /**
+     * Remembers that a world mechanic was refused to replace a screen block.
+     *
+     * @param level level
+     * @param pos   position of the screen block
+     * @param block the screen block that stays
+     */
+    public static void refused(Level level, BlockPos pos, Block block) {
+        REFUSED.get().refused(level, level.getGameTime(), block, pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    /**
+     * @param level  level of the entity picking up a block
+     * @param entity position of that entity
+     * @param block  block it is about to hold
+     * @return whether this pickup belongs to a removal refused in this tick nearby, so must be refused too
+     */
+    public static boolean pickupOfRefusedBlock(Level level, BlockPos entity, Block block) {
+        return REFUSED.get().consume(level, level.getGameTime(), block, entity.getX(), entity.getY(), entity.getZ());
     }
 }

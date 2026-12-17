@@ -38,6 +38,10 @@ import org.slf4j.LoggerFactory;
  * "Append", the subtitles are set to {@code minetv.autotest.subs} (default {@code ru}) and the quality to
  * {@code minetv.autotest.quality} (default {@code 480p}, a seamless switch); after the menu closes a final
  * screenshot shows the picture with subtitles ({@code minetv-menu-6-world.png}).
+ *
+ * <p>With {@code -Dminetv.autotest.protect=true} (server mode) the screen protection is checked 3 s after the
+ * screen was created: an enderman's take-block sequence on a screen block and, as a control, on a plain block
+ * next to it, then an explosion right behind the wall. Results are logged as {@code Auto-test protection}.
  */
 public final class AutoTest {
 
@@ -55,6 +59,8 @@ public final class AutoTest {
     private final boolean viaServer = Boolean.getBoolean("minetv.autotest.server");
     private final @Nullable String menuPlaylist = System.getProperty("minetv.autotest.menu");
     private int tourStep = -1;
+    private final boolean protect = Boolean.getBoolean("minetv.autotest.protect");
+    private boolean protectDone;
     private double tourAt;
 
     private AutoTest(String url, int seconds, int shotAt) {
@@ -106,6 +112,10 @@ public final class AutoTest {
                 tourStep = 0;
                 tourAt = elapsed + 1;
             }
+        }
+        if (viaServer && protect && !protectDone && elapsed >= 3) {
+            protectDone = true;
+            checkProtection(mc);
         }
         if (tourStep >= 0 && elapsed >= tourAt) {
             menuTour(mc, elapsed);
@@ -354,6 +364,76 @@ public final class AutoTest {
             }
             server.getCommands().performPrefixedCommand(sp.createCommandSourceStack(), "mtv create autotest");
             server.getCommands().performPrefixedCommand(sp.createCommandSourceStack(), "mtv url " + url + " --screen autotest");
+        });
+    }
+
+    /**
+     * Runs on the integrated server thread: the enderman take-block sequence (as the vanilla goal does it:
+     * {@code removeBlock}, then {@code setCarriedBlock} without checking the result) on a screen block and on a
+     * plain block, then an explosion behind the wall; logs whether the screen survived.
+     */
+    private void checkProtection(Minecraft mc) {
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+        UUID player = mc.player.getUUID();
+        int[] b = box;
+        if (server == null) {
+            return;
+        }
+        server.execute(() -> {
+            net.minecraft.server.level.ServerPlayer sp = server.getPlayerList().getPlayer(player);
+            if (sp == null || org.chubur.mineTV.platform.fabric.server.ServerBootstrap.runtime().core().registry()
+                    .byName("autotest") == null) {
+                LOG.error("Auto-test protection: no 'autotest' screen on the server");
+                return;
+            }
+            net.minecraft.server.level.ServerLevel level = sp.level();
+            net.minecraft.world.level.block.state.BlockState screenBlock =
+                    net.minecraft.world.level.block.Blocks.CONCRETE.black().defaultBlockState();
+            BlockPos onScreen = new BlockPos(b[0], b[1] + 1, b[2]);
+            BlockPos plain = new BlockPos(b[0], b[4] + 2, b[2]); // above the wall, not part of the screen
+            level.setBlockAndUpdate(plain, net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState());
+
+            // The constructor: EntityType.create refuses monsters on Peaceful, which the auto-test world uses.
+            net.minecraft.world.entity.monster.EnderMan enderman = new net.minecraft.world.entity.monster.EnderMan(
+                    net.minecraft.world.entity.EntityTypes.ENDERMAN, level);
+            enderman.setPos(onScreen.getX() + 0.5, onScreen.getY() - 1, onScreen.getZ() + 0.5);
+            net.minecraft.world.level.block.state.BlockState[] carried = new net.minecraft.world.level.block.state.BlockState[2];
+            BlockPos[] positions = {onScreen, plain};
+            for (int i = 0; i < positions.length; i++) {
+                BlockPos pos = positions[i];
+                net.minecraft.world.level.block.state.BlockState before = level.getBlockState(pos);
+                enderman.setCarriedBlock(null);
+                level.removeBlock(pos, false);
+                enderman.setCarriedBlock(before.getBlock().defaultBlockState());
+                carried[i] = enderman.getCarriedBlock();
+                LOG.info("Auto-test protection: enderman at {} ({}): block now {}, carried {}",
+                        pos == onScreen ? "screen block" : "plain block", before.getBlock(),
+                        level.getBlockState(pos).getBlock(), enderman.getCarriedBlock());
+            }
+            boolean endermanOk = level.getBlockState(onScreen).is(screenBlock.getBlock()) && carried[0] == null
+                    && carried[1] != null && level.getBlockState(plain).isAir(); // the plain block: no false refusal
+
+            int count = 0;
+            int total = (b[3] - b[0] + 1) * (b[4] - b[1] + 1) * (b[5] - b[2] + 1);
+            Direction away = mc.player.getDirection();
+            double cx = (b[0] + b[3]) / 2.0 + 0.5 + away.getStepX() * 2;
+            double cz = (b[2] + b[5]) / 2.0 + 0.5 + away.getStepZ() * 2;
+            level.explode(null, cx, b[1] + 2.5, cz, 4f, net.minecraft.world.level.Level.ExplosionInteraction.TNT);
+            for (int x = b[0]; x <= b[3]; x++) {
+                for (int y = b[1]; y <= b[4]; y++) {
+                    for (int z = b[2]; z <= b[5]; z++) {
+                        if (level.getBlockState(new BlockPos(x, y, z)).is(screenBlock.getBlock())) {
+                            count++;
+                        }
+                    }
+                }
+            }
+            LOG.info("Auto-test protection: explosion behind the wall left {}/{} screen blocks", count, total);
+            if (endermanOk && count == total) {
+                LOG.info("Auto-test protection: OK");
+            } else {
+                LOG.error("Auto-test protection: FAILED (enderman {}, explosion {}/{})", endermanOk, count, total);
+            }
         });
     }
 
