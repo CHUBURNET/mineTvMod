@@ -21,6 +21,7 @@ import org.chubur.mineTV.media.player.SilentAudioOutput;
 import org.chubur.mineTV.media.player.VideoFrame;
 import org.chubur.mineTV.media.resolve.HlsResolver;
 import org.chubur.mineTV.media.resolve.Http;
+import org.chubur.mineTV.media.resolve.LiveLatency;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ import org.junit.jupiter.api.Test;
 /**
  * A live HLS whose newest segment's PDT lags the clock by 25 s (seen on the Twitch channel stintik, fMP4): at the
  * default 8 s latency the target is past the playlist edge and no frame ever shows; the edge-lag-aware latency
- * ({@link HlsResolver#liveLatencyMs}) plays. Needs the FFmpeg CLI ({@code -Dminetv.test.ffmpegCli}, default
+ * ({@link LiveLatency#required} from {@link HlsResolver#publishDelayMs}) plays. Needs the FFmpeg CLI ({@code -Dminetv.test.ffmpegCli}, default
  * {@code C:/ffmpeg/bin/ffmpeg.exe}) to make the segments; skipped without it.
  */
 class LiveEdgeLagTest {
@@ -107,12 +108,10 @@ class LiveEdgeLagTest {
     }
 
     @Test
-    void playsAtTheLatencyThatCoversTheEdgeLag() throws Exception {
-        HlsPlaylist.Media media = HlsPlaylist.parseMedia(Http.getText(url(), Map.of()), URI.create(url()));
-        long lag = HlsResolver.liveEdgeLagMs(media, System.currentTimeMillis());
-        assertTrue(Math.abs(lag - LAG_MS) < 2 * SEGMENT_MS, "edge lag " + lag);
-        long latency = HlsResolver.liveLatencyMs(8_000, HlsResolver.liveSegmentMs(media), lag);
-        System.out.println("[edge-lag] measured lag " + lag + " ms, latency " + latency + " ms");
+    void playsAtTheLatencyThatCoversThePublishDelay() throws Exception {
+        long delay = measure();
+        long latency = LiveLatency.required(8_000, SEGMENT_MS, delay);
+        System.out.println("[edge-lag] publish delay " + delay + " ms, latency " + latency + " ms");
 
         int before = frames(8_000, 10_000);
         System.out.println("[edge-lag] latency 8000 ms: " + before + " frames in 10 s");
@@ -120,6 +119,40 @@ class LiveEdgeLagTest {
         System.out.println("[edge-lag] latency " + latency + " ms: " + after + " frames in 10 s");
         assertEquals(0, before, "the old behaviour: the target is past the edge");
         assertTrue(after > 120, "plays: " + after + " frames");
+    }
+
+    /**
+     * Clients resolving at different moments of the segment cadence: a snapshot's lag varies by a segment (and
+     * would put them on different 5 s steps), the publication delay does not.
+     */
+    @Test
+    void everyPhaseGivesTheSameLatency() throws Exception {
+        java.util.Set<Long> latencies = new java.util.TreeSet<>();
+        java.util.Set<Long> snapshotLatencies = new java.util.TreeSet<>();
+        long minLag = Long.MAX_VALUE;
+        long maxLag = 0;
+        for (int i = 0; i < 8; i++) {
+            // each measurement ends just after a segment appeared: wait 0.1…1.9 s more to start at another phase
+            Thread.sleep(100 + (i * 1_800L / 7));
+            long at = System.currentTimeMillis();
+            HlsPlaylist.Media m = HlsPlaylist.parseMedia(Http.getText(url(), Map.of()), URI.create(url()));
+            long lag = HlsResolver.liveEdgeLagMs(m, at);
+            minLag = Math.min(minLag, lag);
+            maxLag = Math.max(maxLag, lag);
+            snapshotLatencies.add(LiveLatency.required(8_000, SEGMENT_MS, lag));
+            long delay = HlsResolver.publishDelayMs(url(), Map.of(), m, at);
+            assertTrue(Math.abs(delay - LAG_MS) <= 400, "publish delay " + delay);
+            latencies.add(LiveLatency.required(8_000, SEGMENT_MS, delay));
+        }
+        System.out.println("[edge-lag] snapshot lag " + minLag + "…" + maxLag + " ms → latencies "
+                + snapshotLatencies + "; publish delay → " + latencies);
+        assertEquals(java.util.Set.of(30_000L), latencies);
+    }
+
+    private static long measure() throws Exception {
+        long at = System.currentTimeMillis();
+        HlsPlaylist.Media m = HlsPlaylist.parseMedia(Http.getText(url(), Map.of()), URI.create(url()));
+        return HlsResolver.publishDelayMs(url(), Map.of(), m, at);
     }
 
     /** Opens the live source at {@code now - latency} and counts the frames shown in {@code ms}. */

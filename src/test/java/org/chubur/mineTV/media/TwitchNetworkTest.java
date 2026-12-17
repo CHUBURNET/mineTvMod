@@ -9,7 +9,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.Map;
 import org.chubur.mineTV.media.player.MediaPlayer;
-import org.chubur.mineTV.media.resolve.HlsResolver;
+import org.chubur.mineTV.media.resolve.LiveLatency;
 import org.chubur.mineTV.media.resolve.Http;
 import org.chubur.mineTV.media.resolve.PlaybackPlan;
 import org.chubur.mineTV.media.resolve.ResolveException;
@@ -75,8 +75,8 @@ class TwitchNetworkTest {
 
     /**
      * A live channel given with {@code -Dminetv.tw.live=https://www.twitch.tv/<login>} (skipped without it): resolves,
-     * plays at the latency the mod uses ({@link HlsResolver#liveLatencyMs}, which also covers channels whose
-     * playlist edge lags their PDT, e.g. fMP4 Enhanced Broadcasting channels) and must show pictures.
+     * plays at the latency the mod uses ({@link LiveLatency#required}, which also covers channels that publish
+     * their segments late, e.g. fMP4 Enhanced Broadcasting channels) and must show pictures.
      */
     @Test
     void liveStream() throws Exception {
@@ -85,12 +85,12 @@ class TwitchNetworkTest {
         long t0 = System.nanoTime();
         ResolvedMedia m = ResolverService.resolveNow(url);
         report("live: resolved", describe(m) + " in " + (System.nanoTime() - t0) / 1_000_000 + " ms, segment "
-                + m.liveSegmentMs() + " ms, playlist edge lag " + m.liveEdgeLagMs() + " ms");
+                + m.liveSegmentMs() + " ms, publish delay " + m.livePublishDelayMs() + " ms");
         assertTrue(m.live());
         assertEquals(SourceType.TWITCH_LIVE, m.sourceType());
         PlaybackPlan plan = PlaybackPlan.choose(m, "auto", "default", 1080);
         assertNotNull(plan);
-        long latency = HlsResolver.liveLatencyMs(8_000, m.liveSegmentMs(), m.liveEdgeLagMs());
+        long latency = LiveLatency.required(8_000, m.liveSegmentMs(), m.livePublishDelayMs());
         long epoch = System.currentTimeMillis() / 3_600_000 * 3_600_000 - 3_600_000;
         long ms = Long.getLong("minetv.tw.liveMs", 20_000);
         long target = (System.currentTimeMillis() - latency - epoch) * 1000;

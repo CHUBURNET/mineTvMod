@@ -244,6 +244,7 @@ test {
 // ---------------------------------------------------------------------------------------------------------------
 // M4 two-client sync test (PLAN.md §8):
 //   ./gradlew syncTest -Dminetv.synctest.media=<mp4> [-Dminetv.synctest.scenario=default|long|live|switch -Dminetv.synctest.liveUrl=<url>
+//       | -Dminetv.synctest.liveLag=25 (local live copy, scenario live) -Dminetv.synctest.bDelay=30000]
 //       -Dminetv.synctest.switchUrl=<YouTube URL with several qualities and dubs>]
 //       [-Dminetv.synctest.minutes=30] [-Dminetv.synctest.server=fabric|paper
 //        -Dminetv.synctest.paperJar=<paper.jar> -Dminetv.synctest.pluginJar=<MineTV plugin jar>]
@@ -307,6 +308,13 @@ tasks.register("syncTest", JavaExec) {
     }
     if (System.getProperty("minetv.synctest.liveUrl")) {
         a += ["--live-url", System.getProperty("minetv.synctest.liveUrl")]
+    }
+    if (System.getProperty("minetv.synctest.liveLag")) { // local live HLS whose segments appear <s> after their PDT
+        a += ["--live-lag", System.getProperty("minetv.synctest.liveLag"),
+              "--ffmpeg-cli", System.getProperty("minetv.synctest.ffmpegCli", "C:/ffmpeg/bin/ffmpeg.exe")]
+    }
+    if (System.getProperty("minetv.synctest.bDelay")) {
+        a += ["--b-delay", System.getProperty("minetv.synctest.bDelay")]
     }
     if (System.getProperty("minetv.synctest.paperJar")) {
         a += ["--paper-jar", System.getProperty("minetv.synctest.paperJar"),

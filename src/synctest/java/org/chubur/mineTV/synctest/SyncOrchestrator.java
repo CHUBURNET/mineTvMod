@@ -48,7 +48,11 @@ import java.util.regex.Pattern;
  *
  * <p>Arguments: {@code --launch <dir> --media <file> [--server fabric|paper] [--paper-jar <jar>]
  * [--plugin-jar <jar>] [--scenario default|long|live] [--live-url <url>] [--minutes 30] [--port 25577] [--out <dir>]
- * [--proxy-delay <ms> --proxy-jitter <ms>]}. With a proxy delay, client B connects through a {@link LatencyProxy}
+ * [--proxy-delay <ms> --proxy-jitter <ms>] [--live-lag <s> [--ffmpeg-cli <exe>]] [--b-delay <ms>]}. With
+ * {@code --live-lag}, scenario {@code live} needs no URL: a local live HLS (2 s TS segments made with the FFmpeg
+ * CLI) publishes every segment that many seconds after its PDT, like the Twitch channel that showed no picture
+ * in beta.2; client B joins {@code --b-delay} ms after A plays (default 20 000). Live clients are compared by the
+ * PDT on their screens, not by their own drift. With a proxy delay, client B connects through a {@link LatencyProxy}
  * that delays each direction by delay ± jitter; client A stays direct. The report is then {@code report-<server>-proxy.md}.
  */
 public final class SyncOrchestrator {
@@ -56,7 +60,8 @@ public final class SyncOrchestrator {
     private static final Pattern ANSI = Pattern.compile("\u001B\\[[;\\d]*m");
     private static final Pattern SYNC = Pattern.compile("\\[SYNC] screen=(\\S+) mode=(\\S+) state=(\\S+) rev=(\\d+) "
             + "serverNow=(\\d+) target=(\\S+) clock=(\\S+) drift=(\\S+) filt=(\\S+) comp=(\\S+) speed=(\\S+) "
-            + "player=(\\S+) seeks=(\\d+) seekLat=(-?\\d+) followRes=(\\S+) lead=(\\S+) out=(\\S+) wallMs=(\\d+)");
+            + "player=(\\S+) seeks=(\\d+) seekLat=(-?\\d+) followRes=(\\S+) lead=(\\S+) out=(\\S+) wallMs=(\\d+)"
+            + "(?: pdt=(\\S+) latency=(\\d+))?");
     private static final Pattern AV = Pattern.compile("\\[A/V] '(\\S+)' t=\\S+ clock=\\S+ frames=(\\d+) drop=(\\d+) "
             + "offset mean=([+-]?[\\d.]+)ms p95\\|\\.\\|=([\\d.]+)ms max\\|\\.\\|=([\\d.]+)ms \\| fps=(\\d+)");
     private static final long TARGET_MS = 80;
@@ -87,7 +92,8 @@ public final class SyncOrchestrator {
      * {@code drift = ownDrift + (serverNow − wallMs)·speed} while playing. The clock-sync error is included.
      */
     record Sample(String client, long serverNow, long wallMs, String state, long rev, Double drift, double comp,
-                  double speed, String player, int seeks, int seekLat, Double followRes, Double ownDrift) {
+                  double speed, String player, int seeks, int seekLat, Double followRes, Double ownDrift,
+                  Double shownMinusWall, long latency) {
     }
 
     /** One {@code [A/V]} window (one second). */
@@ -287,7 +293,10 @@ public final class SyncOrchestrator {
                     : own + ("PLAYING".equals(state) ? (serverNow - wall) * speed : 0.0);
             Sample s = new Sample(proc, serverNow, wall, state, Long.parseLong(m.group(4)), drift,
                     Double.parseDouble(m.group(10)), speed, m.group(12), Integer.parseInt(m.group(13)),
-                    Integer.parseInt(m.group(14)), num(m.group(15)), own);
+                    Integer.parseInt(m.group(14)), num(m.group(15)), own,
+                    m.group(19) == null || "NONE".equals(m.group(19)) ? null
+                            : (double) (Long.parseLong(m.group(19)) - wall),
+                    m.group(20) == null ? 0 : Long.parseLong(m.group(20)));
             samples.add(s);
             firstSampleMs.putIfAbsent(proc, s.wallMs());
             return;
@@ -322,6 +331,75 @@ public final class SyncOrchestrator {
     // ================================================================== media server
 
     /** Serves one file with Range support on 127.0.0.1. @return its URL */
+    private static final int LAG_SEGMENT_S = 2;
+    private static final int LAG_SEGMENTS = 600; // 20 min of content
+    private static final int LAG_WINDOW = 6;
+
+    /**
+     * A local live HLS like the Twitch channel of beta.3: 2 s MPEG-TS segments, each listed {@code lagS} seconds
+     * after its PDT end, a window of 6. The segments (20 min, 640×360) are made once with the FFmpeg CLI.
+     *
+     * @return the playlist URL
+     */
+    private String startLaggingLive(int lagS) throws IOException, InterruptedException {
+        Path dir = out.resolve("livelag-media");
+        if (!Files.isRegularFile(dir.resolve("seg" + (LAG_SEGMENTS - 1) + ".ts"))) {
+            Files.createDirectories(dir);
+            String cli = opts.getOrDefault("ffmpeg-cli", "C:/ffmpeg/bin/ffmpeg.exe");
+            say("making %d live segments with %s", LAG_SEGMENTS, cli);
+            Process p = new ProcessBuilder(cli, "-y", "-hide_banner", "-loglevel", "error",
+                    "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30", "-f", "lavfi", "-i",
+                    "sine=f=440:sample_rate=48000", "-t", String.valueOf(LAG_SEGMENTS * LAG_SEGMENT_S),
+                    "-c:v", "libx264", "-preset", "ultrafast", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
+                    "-c:a", "aac", "-f", "segment", "-segment_time", String.valueOf(LAG_SEGMENT_S),
+                    "-segment_format", "mpegts", dir.resolve("seg%d.ts").toString()).inheritIO().start();
+            if (p.waitFor() != 0) {
+                throw new IOException("FFmpeg CLI failed: " + p.exitValue());
+            }
+        }
+        long segMs = LAG_SEGMENT_S * 1000L;
+        long lagMs = lagS * 1000L;
+        // segment i covers [t0 + 2i, t0 + 2i + 2) s and is listed lagS seconds after its end; 10 segments at start
+        long t0 = System.currentTimeMillis() - lagMs - 10 * segMs;
+        media = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 32);
+        media.setExecutor(Executors.newCachedThreadPool());
+        media.createContext("/", ex -> {
+            try (ex) {
+                String path = ex.getRequestURI().getPath();
+                byte[] body;
+                if (path.endsWith(".m3u8")) {
+                    long now = System.currentTimeMillis();
+                    int newest = (int) Math.min(LAG_SEGMENTS - 1, (now - lagMs - t0) / segMs - 1);
+                    int first = Math.max(0, newest - LAG_WINDOW + 1);
+                    StringBuilder b = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:")
+                            .append(LAG_SEGMENT_S).append("\n#EXT-X-MEDIA-SEQUENCE:").append(first).append('\n');
+                    for (int i = first; i <= newest; i++) {
+                        b.append("#EXT-X-PROGRAM-DATE-TIME:").append(java.time.Instant.ofEpochMilli(t0 + i * segMs))
+                                .append("\n#EXTINF:").append(LAG_SEGMENT_S).append(".000,\nseg").append(i)
+                                .append(".ts\n");
+                    }
+                    body = b.toString().getBytes(StandardCharsets.UTF_8);
+                    ex.getResponseHeaders().set("Content-Type", "application/vnd.apple.mpegurl");
+                } else {
+                    Path f = dir.resolve(path.substring(1)).normalize();
+                    if (!f.startsWith(dir) || !Files.isRegularFile(f)) {
+                        ex.sendResponseHeaders(404, -1);
+                        return;
+                    }
+                    body = Files.readAllBytes(f);
+                    ex.getResponseHeaders().set("Content-Type", "video/mp2t");
+                }
+                ex.sendResponseHeaders(200, body.length);
+                ex.getResponseBody().write(body);
+            } catch (IOException e) {
+                // a client went away
+            }
+        });
+        media.start();
+        say("local live HLS, segments listed %d s after their PDT", lagS);
+        return "http://127.0.0.1:" + media.getAddress().getPort() + "/live.m3u8";
+    }
+
     private String startMediaServer(Path file) throws IOException {
         media = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 16);
         media.setExecutor(Executors.newCachedThreadPool());
@@ -481,7 +559,9 @@ public final class SyncOrchestrator {
             url = opts.getOrDefault("switch-url", SWITCH_URL);
             say("switch scenario on %s", url);
         } else if ("live".equals(scenario)) {
-            url = opts.getOrDefault("live-url", "");
+            url = opts.containsKey("live-lag") ? startLaggingLive(Integer.parseInt(opts.get("live-lag")))
+                    : opts.getOrDefault("live-url", "");
+            opts.putIfAbsent("live-url", url);
             if (url.isEmpty()) {
                 say("scenario live needs -Dminetv.synctest.liveUrl=<live stream URL>");
                 return 2;
@@ -572,7 +652,8 @@ public final class SyncOrchestrator {
             clientB = clientB.withServer("localhost:" + proxy.port());
             say("client B goes through a latency proxy on port %d: %d ± %d ms each way", proxy.port(), delay, jitter);
         }
-        Thread.sleep(20_000); // A alone for a while, so B joins a running timeline
+        // A alone for a while, so B joins a running timeline
+        Thread.sleep(Long.parseLong(opts.getOrDefault("b-delay", "20000")));
         long bStart = System.currentTimeMillis();
         startClient(clientB, "clientB", "watch", url, template);
         if (!waitFor(() -> firstSampleMs.containsKey("clientB"), 300_000)) {
@@ -722,8 +803,10 @@ public final class SyncOrchestrator {
         String kind = (live ? "live-" : "") + opts.getOrDefault("server", "fabric") + (proxy != null ? "-proxy" : "");
         sb.append("# MineTV two-client sync test (").append(kind).append(" server)\n\n");
         if (live) {
-            sb.append("Live stream ").append(opts.get("live-url")).append(": drift = shown PDT − (true server time − "
-                    + "liveLatencyTarget), so A−B is the PDT divergence between the two clients.\n\n");
+            sb.append("Live stream ").append(opts.get("live-url")).append(opts.containsKey("live-lag")
+                    ? " (local copy, segments published " + opts.get("live-lag") + " s after their PDT)" : "")
+                    .append(": drift = shown PDT − (true server time − the client's live latency); A−B = PDT on A's "
+                    + "screen − PDT on B's screen at the same true time, so different latencies show up in it.\n\n");
         }
         if (proxy != null) {
             double[] st = proxy.stats();
@@ -747,13 +830,16 @@ public final class SyncOrchestrator {
             double maxDiff = 0;
             boolean first = true;
             for (Sample x : wa) {
-                if (x.drift() == null || x.wallMs() < t10) {
+                if (x.drift() == null || x.wallMs() < t10 || live && x.shownMinusWall() == null) {
                     continue;
                 }
                 long sec = x.wallMs() / 1000;
-                Optional<Sample> y = wb.stream().filter(z -> z.wallMs() / 1000 == sec && z.drift() != null).findFirst();
+                Optional<Sample> y = wb.stream().filter(z -> z.wallMs() / 1000 == sec && z.drift() != null
+                        && (!live || z.shownMinusWall() != null)).findFirst();
                 if (y.isPresent()) {
-                    double d = x.drift() - y.get().drift();
+                    // live: the PDT on screen of A minus that of B at the same true time (each client's own drift
+                    // is to its own target and would hide different latencies)
+                    double d = live ? x.shownMinusWall() - y.get().shownMinusWall() : x.drift() - y.get().drift();
                     if (first) {
                         diff10 = d;
                         first = false;
@@ -775,8 +861,9 @@ public final class SyncOrchestrator {
                     sbb == null ? "—" : String.format(Locale.ROOT, "%.0f", sbb), ma, mb, maxDiff, ok ? "OK" : "FAIL"));
         }
         sb.append('\n');
-        sb.append("| client | samples | clock-sync error mean / max (ms) | seeks | seek latency median (ms) | follow residual median (ms) |\n");
-        sb.append("|---|---|---|---|---|---|\n");
+        sb.append("| client | samples | clock-sync error mean / max (ms) | seeks | seek latency median (ms) | follow residual median (ms) |"
+                + (live ? " live latency (ms) |" : "") + "\n");
+        sb.append("|---|---|---|---|---|---|" + (live ? "---|" : "") + "\n");
         for (String c : List.of("clientA", "clientB")) {
             List<Sample> all = samples.stream().filter(x -> x.client().equals(c)).toList();
             if (all.isEmpty()) {
@@ -788,9 +875,14 @@ public final class SyncOrchestrator {
             List<Integer> lat = all.stream().map(Sample::seekLat).distinct().sorted().toList();
             List<Double> res = all.stream().map(Sample::followRes).filter(java.util.Objects::nonNull)
                     .filter(v -> v != 0).distinct().sorted().toList();
-            sb.append(String.format(Locale.ROOT, "| %s | %d | %+.1f / %.1f | %d | %s | %s |%n", c, all.size(), meanErr,
+            sb.append(String.format(Locale.ROOT, "| %s | %d | %+.1f / %.1f | %d | %s | %s |", c, all.size(), meanErr,
                     maxErr, seeks, lat.isEmpty() ? "—" : lat.get(lat.size() / 2).toString(),
                     res.isEmpty() ? "—" : String.format(Locale.ROOT, "%+.1f", res.get(res.size() / 2))));
+            if (live) {
+                sb.append(' ').append(all.stream().map(Sample::latency).filter(v -> v > 0).distinct()
+                        .map(String::valueOf).toList()).append(" |");
+            }
+            sb.append('\n');
         }
         sb.append("\nResult: ").append(allOk ? "**all events within ±80 ms**" : "**some events outside ±80 ms**").append('\n');
         boolean switching = "switch".equals(opts.getOrDefault("scenario", "default"));

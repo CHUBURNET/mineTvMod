@@ -40,21 +40,63 @@ public final class HlsResolver {
         URI base = URI.create(url);
         String name = title == null || title.isEmpty() ? MediaTitles.fromUrl(url) : title;
         if (!HlsPlaylist.isMaster(text)) {
+            long at = System.currentTimeMillis();
             HlsPlaylist.Media media = HlsPlaylist.parseMedia(text, base);
             VideoVariant only = new VideoVariant(0, 0, 0, 0, "", url, false, null, true, null);
             return new ResolvedMedia(name, durationOf(media), type, List.of(only), List.of(), List.of(),
                     expiresAtMs, List.of(), headers, liveSegmentMs(media),
-                    liveEdgeLagMs(media, System.currentTimeMillis()));
+                    publishDelayMs(url, headers, media, at));
         }
         HlsPlaylist.Master master = HlsPlaylist.parseMaster(text, base);
-        HlsPlaylist.Media probe = probe(master, headers);
+        String probeUrl = master.variants().isEmpty() ? null : master.variants().getFirst().uri().toString();
+        HlsPlaylist.Media probe = probeUrl == null ? null
+                : HlsPlaylist.parseMedia(Http.getText(probeUrl, headers), URI.create(probeUrl));
         long probedAtMs = System.currentTimeMillis();
         ResolvedMedia m = fromMaster(master, name, type, headers, expiresAtMs,
                 probe == null ? -1 : durationOf(probe));
         long seg = probe == null ? 0 : liveSegmentMs(probe);
         return seg == 0 ? m : new ResolvedMedia(m.title(), m.durationMs(), m.sourceType(), m.variants(),
                 m.audioTracks(), m.subtitles(), m.expiresAtMs(), m.playlist(), m.httpHeaders(), seg,
-                liveEdgeLagMs(probe, probedAtMs));
+                publishDelayMs(probeUrl, headers, probe, probedAtMs));
+    }
+
+    /** Poll interval while waiting for the next segment ({@link #publishDelayMs}). */
+    static final long PUBLISH_POLL_MS = 200;
+
+    /**
+     * The publication delay of a live playlist: how long after its PDT end a segment appears, on the local clock
+     * (add the server clock offset to compare with server time). One snapshot only bounds it — the newest
+     * segment may have appeared just now or a segment ago — so when the snapshot shows a playlist more than one
+     * segment late, the playlist is polled until the next segment appears and the delay is taken at that moment
+     * (within half a poll interval plus the request time): the same for every client, whenever it looks.
+     *
+     * @param first   the playlist as loaded at {@code firstAt}
+     * @return the delay in ms; the snapshot lag when it is under one segment + 1 s (the stream is not late, the
+     *         value does not change the latency), or when no new segment came within two segments + 2 s; 0 for
+     *         VOD or without PDT
+     */
+    public static long publishDelayMs(String url, Map<String, String> headers, HlsPlaylist.Media first, long firstAt)
+            throws IOException, InterruptedException {
+        long lag = liveEdgeLagMs(first, firstAt);
+        long seg = liveSegmentMs(first);
+        if (lag < seg + 1000 || url == null) {
+            return lag;
+        }
+        long lastSeq = first.segments().getLast().sequence();
+        long prevAt = firstAt;
+        long deadline = firstAt + Math.min(2 * seg + 2000, 15_000);
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(PUBLISH_POLL_MS);
+            HlsPlaylist.Media m = HlsPlaylist.parseMedia(Http.getText(url, headers), URI.create(url));
+            long at = System.currentTimeMillis();
+            if (!m.segments().isEmpty() && m.segments().getLast().sequence() > lastSeq
+                    && m.segments().getLast().pdtMs() != Long.MIN_VALUE) {
+                HlsPlaylist.Segment s = m.segments().getLast();
+                return Math.max(0, (prevAt + at) / 2 - (s.pdtMs() + s.durationUs() / 1000));
+            }
+            prevAt = at;
+        }
+        return lag;
     }
 
     /**
@@ -71,26 +113,6 @@ public final class HlsResolver {
             return 0;
         }
         return Math.max(0, nowMs - (last.pdtMs() + last.durationUs() / 1000));
-    }
-
-    /**
-     * The live latency a stream is shown at: the configured target, at least three segments, and far enough
-     * behind the newest published segment ({@code edgeLagMs}, rounded up to whole segments, plus two segments of
-     * headroom) that the target always lies inside the playlist window. The rounding keeps clients that measured
-     * slightly different lags on the same value in most cases.
-     *
-     * @param targetMs  the client's {@code liveLatencyTarget}
-     * @param segmentMs typical segment duration (0 unknown)
-     * @param edgeLagMs lag of the playlist edge behind the clock the target is computed from (0 unknown)
-     */
-    public static long liveLatencyMs(long targetMs, long segmentMs, long edgeLagMs) {
-        long latency = Math.max(targetMs, 3 * segmentMs);
-        if (edgeLagMs > 0) {
-            long step = segmentMs > 0 ? segmentMs : 1000;
-            long rounded = (edgeLagMs + step - 1) / step * step;
-            latency = Math.max(latency, rounded + 2 * step);
-        }
-        return latency;
     }
 
     /**
@@ -150,15 +172,6 @@ public final class HlsResolver {
                 List.copyOf(subs), expiresAtMs, List.of(), headers);
     }
 
-    /** Fetches one media playlist (the first variant) to tell live from VOD and to get the duration. */
-    private static HlsPlaylist.Media probe(HlsPlaylist.Master master, Map<String, String> headers)
-            throws IOException, InterruptedException {
-        if (master.variants().isEmpty()) {
-            return null;
-        }
-        String u = master.variants().getFirst().uri().toString();
-        return HlsPlaylist.parseMedia(Http.getText(u, headers), URI.create(u));
-    }
 
     static long durationOf(HlsPlaylist.Media media) {
         return media.live() ? ResolvedMedia.LIVE : media.totalDurationUs() / 1000;

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import org.chubur.mineTV.media.hls.HlsPlaylist;
 import org.chubur.mineTV.media.resolve.HlsResolver;
+import org.chubur.mineTV.media.resolve.LiveLatency;
 import org.chubur.mineTV.media.resolve.PlaybackPlan;
 import org.chubur.mineTV.media.resolve.ResolvedMedia;
 import org.chubur.mineTV.media.resolve.ResolvedMedia.AudioKind;
@@ -388,12 +389,29 @@ class HlsAndPlanTest {
     }
 
     @Test
-    void liveLatencyCoversTheEdgeLag() {
-        assertEquals(8_000, HlsResolver.liveLatencyMs(8_000, 2_000, 0));
-        assertEquals(18_000, HlsResolver.liveLatencyMs(8_000, 6_000, 0), "three segments");
-        // 25 s lag, 2 s segments: rounded up to 26 s plus two segments
-        assertEquals(30_000, HlsResolver.liveLatencyMs(8_000, 2_000, 25_000));
-        assertEquals(8_000, HlsResolver.liveLatencyMs(8_000, 2_000, 1_000), "a lag inside the latency changes nothing");
-        assertEquals(7_000, HlsResolver.liveLatencyMs(1_000, 0, 4_500), "no segment length: 1 s steps");
+    void liveLatencyCoversThePublishDelayOnAFiveSecondGrid() {
+        assertEquals(8_000, LiveLatency.required(8_000, 2_000, 0));
+        assertEquals(18_000, LiveLatency.required(8_000, 6_000, 0), "three segments");
+        assertEquals(8_000, LiveLatency.required(8_000, 2_000, 2_500), "a normal channel keeps the target");
+        // stintik: 25 s delay + one 2 s segment + 1.5 s margin = 28.5 s → 30 s
+        assertEquals(30_000, LiveLatency.required(8_000, 2_000, 25_000));
+        // clients that measured 24.6–26.4 s (server-time error, poll granularity) agree
+        for (long d = 24_600; d <= 26_400; d += 100) {
+            assertEquals(30_000, LiveLatency.required(8_000, 2_000, d), "delay " + d);
+        }
+        assertEquals(35_000, LiveLatency.required(8_000, 2_000, 26_600));
+        assertEquals(10_000, LiveLatency.required(8_000, 2_000, 5_000), "just above the target: next step");
+        assertEquals(18_000, LiveLatency.required(8_000, 6_000, 10_000), "covered by three segments");
+        assertEquals(20_000, LiveLatency.required(8_000, 6_000, 11_000), "a step above three segments");
+    }
+
+    @Test
+    void chosenLatencyIsSticky() {
+        assertEquals(30_000, LiveLatency.sticky(0, 30_000), "first choice");
+        assertEquals(30_000, LiveLatency.sticky(30_000, 25_000), "a small drop keeps it");
+        assertEquals(30_000, LiveLatency.sticky(30_000, 30_000));
+        assertEquals(35_000, LiveLatency.sticky(30_000, 35_000), "grows when it must");
+        assertEquals(20_000, LiveLatency.sticky(30_000, 20_000), "shrinks only by ≥ 10 s");
+        assertEquals(8_000, LiveLatency.sticky(30_000, 8_000));
     }
 }

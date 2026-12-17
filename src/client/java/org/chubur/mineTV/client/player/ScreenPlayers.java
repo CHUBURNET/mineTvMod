@@ -34,7 +34,7 @@ import org.chubur.mineTV.media.player.MediaPlayer;
 import org.chubur.mineTV.media.player.SmoothedClock;
 import org.chubur.mineTV.media.player.VideoFrame;
 import org.chubur.mineTV.media.resolve.Http;
-import org.chubur.mineTV.media.resolve.HlsResolver;
+import org.chubur.mineTV.media.resolve.LiveLatency;
 import org.chubur.mineTV.media.resolve.PlaybackPlan;
 import org.chubur.mineTV.media.resolve.ResolveException;
 import org.chubur.mineTV.media.resolve.ResolvedMedia;
@@ -148,6 +148,10 @@ public final class ScreenPlayers {
         /** when the current player was created ({@link System#nanoTime()}), 0 without one */
         long playerStartNanos;
         boolean noPictureLogged;
+        /** the live latency chosen for this player ({@link #liveLatencyMs(Playback)}), 0 before the choice */
+        long liveLatencyMs;
+        /** the {@code liveLatencyTarget} it was chosen with */
+        long liveLatencyTarget;
         int renderFrames;
         int uploads;
         /** frames uploaded since the player was opened (M7 measurements) */
@@ -226,6 +230,8 @@ public final class ScreenPlayers {
     private final ResolverService resolver = new ResolverService();
     /** serverNow − wall clock, for the live feed's PDT synthesis on its own thread */
     private volatile double serverOffsetMs;
+    /** live latency chosen per stream URL, kept across reopens ({@link LiveLatency#sticky}) */
+    private final Map<String, Long> chosenLiveLatency = new HashMap<>();
     private Consumer<C2SPacket> reporter = p -> { };
     private Consumer<String> notifier = key -> { };
     private boolean warnedUnavailable;
@@ -561,6 +567,7 @@ public final class ScreenPlayers {
             return false;
         }
         p.media = m;
+        p.liveLatencyMs = 0; // chosen again for the new resolve, the stream's earlier choice is sticky
         p.plan = plan;
         p.live = plan.live();
         if (p.live) {
@@ -575,8 +582,7 @@ public final class ScreenPlayers {
         LOG.info("Screen '{}' ({}) opening {} [{}{}{}] at {} ms", t.name(), t.mode(), Http.shorten(t.url()),
                 plan.variant() == null ? "audio only" : plan.variant().label(),
                 plan.audio() == null ? "" : ", audio " + plan.audio().name() + " [" + plan.audio().language() + "]",
-                p.live ? ", live, latency " + liveLatencyMs(p) + " ms (playlist edge lag "
-                        + (p.media == null ? 0 : p.media.liveEdgeLagMs()) + " ms)" : "",
+                p.live ? ", live, latency " + liveLatencyMs(p) + " ms" : "",
                 options.startUs() / 1000);
         return true;
     }
@@ -613,19 +619,46 @@ public final class ScreenPlayers {
     }
 
     /**
-     * The latency this live stream is shown at ({@link HlsResolver#liveLatencyMs}): the client's
+     * The latency this live stream is shown at ({@link LiveLatency}): the client's
      * {@code liveLatencyTarget}, raised to three segment durations for streams with long segments (YouTube live:
      * 5 s segments whose newest one ends up to ~6 s before now) and behind the playlist edge for streams that
      * publish segments late (some Twitch channels: ~25 s after their PDT, so {@code now − 8 s} was never in the
-     * playlist and no frame was ever shown). Segment duration and edge lag come from the playlist at resolve time.
+     * playlist and no frame was ever shown). Segment duration and publication delay come from the resolve.
      */
     private long liveLatencyMs(Playback p) {
-        long seg = p.media == null ? 0 : p.media.liveSegmentMs();
-        long lag = p.media == null ? 0 : p.media.liveEdgeLagMs();
-        if (lag > 0) {
-            lag += Math.round(serverOffsetMs); // measured on this client's clock, the target uses the server's
+        long target = liveLatencyMs();
+        if (p.liveLatencyMs == 0 || p.liveLatencyTarget != target) {
+            p.liveLatencyTarget = target;
+            p.liveLatencyMs = chooseLiveLatency(p, target);
         }
-        return HlsResolver.liveLatencyMs(liveLatencyMs(), seg, lag);
+        return p.liveLatencyMs;
+    }
+
+    /**
+     * Chooses the latency once per player, the same way on every client: the publication delay is moved from
+     * this client's clock to server time, {@link LiveLatency#required} rounds it to its grid, and the value
+     * chosen for the stream before wins unless it must grow or can shrink by {@link LiveLatency#SHRINK_MS}
+     * ({@link LiveLatency#sticky}). Recomputing it every tick from the clock offset (which moves by a few ms)
+     * could flip it to another segment boundary and make the clients diverge.
+     */
+    private long chooseLiveLatency(Playback p, long target) {
+        long seg = p.media == null ? 0 : p.media.liveSegmentMs();
+        long delay = p.media == null ? 0 : p.media.livePublishDelayMs();
+        if (delay > 0) {
+            delay = Math.max(1, delay + Math.round(serverOffsetMs)); // local clock → server time
+        }
+        long required = LiveLatency.required(target, seg, delay);
+        String key = p.opened == null ? "" : p.opened.url();
+        long chosen = LiveLatency.sticky(chosenLiveLatency.getOrDefault(key, 0L), required);
+        if (chosenLiveLatency.size() > 64) {
+            chosenLiveLatency.clear();
+        }
+        chosenLiveLatency.put(key, chosen);
+        if (delay > 0) {
+            LOG.info("Live latency {} ms for {} (publish delay {} ms on server time, segment {} ms, required {} ms)",
+                    chosen, Http.shorten(key), delay, seg, required);
+        }
+        return chosen;
     }
 
     /** The client's {@code liveLatencyTarget} (a minimum, see {@link #liveLatencyMs(Playback)}). */
@@ -1344,7 +1377,8 @@ public final class ScreenPlayers {
         long[] buf = p.player.bufferLevels();
         String line = String.format(Locale.ROOT,
                 "[SYNC] screen=%s mode=%s state=%s rev=%d serverNow=%.0f target=%.1f clock=%s drift=%s filt=%s "
-                        + "comp=%.4f speed=%.2f player=%s seeks=%d seekLat=%d followRes=%.1f lead=%.1f out=%.2f wallMs=%d",
+                        + "comp=%.4f speed=%.2f player=%s seeks=%d seekLat=%d followRes=%.1f lead=%.1f out=%.2f wallMs=%d "
+                        + "pdt=%s latency=%d",
                 t.name(), t.mode(), t.state(), t.revision(), serverNowMs,
                 p.live ? liveTargetUs(p) / 1000.0 : t.mode() == PlaybackMode.LOCAL ? -1.0 : t.timelineUs() / 1000.0,
                 clock == SmoothedClock.NONE ? "NONE" : String.format(Locale.ROOT, "%.1f", clock / 1000.0),
@@ -1354,7 +1388,10 @@ public final class ScreenPlayers {
                         : String.format(Locale.ROOT, "%.1f", d.filteredDriftUs() / 1000.0),
                 p.player.compensation(), p.player.speed(), p.player.state(), p.seeks,
                 p.player.lastSeekLatencyUs() / 1000, p.player.lastFollowResidualUs() / 1000.0,
-                MediaPlayer.followLeadUs() / 1000.0, buf[2] / 1e6, System.currentTimeMillis());
+                MediaPlayer.followLeadUs() / 1000.0, buf[2] / 1e6, System.currentTimeMillis(),
+                // live: the PDT on screen, so clients can be compared whatever latency each chose
+                p.live && clock != SmoothedClock.NONE ? String.valueOf(p.liveEpochMs + clock / 1000) : "NONE",
+                p.live ? liveLatencyMs(p) : 0);
         if (verbose()) {
             LOG.info(line);
         } else {

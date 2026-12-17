@@ -19,15 +19,15 @@ import org.chubur.mineTV.protocol.type.SourceType;
  * @param httpHeaders extra request headers for the media URLs (e.g. a Referer), may be empty
  * @param liveSegmentMs typical segment duration of a live HLS stream (median of one media playlist), 0 otherwise;
  *                      identical for every client, so it can set a common minimum live latency
- * @param liveEdgeLagMs how far the newest segment of a live HLS stream ended before the local clock when it was
- *                      resolved ({@code now − (PDT + duration)} of the last segment), 0 if unknown. Some channels
- *                      publish their segments tens of seconds after their PDT (Twitch: ~25 s seen), so a target of
- *                      {@code now − liveLatencyTarget} would lie beyond the playlist forever
+ * @param livePublishDelayMs how long after its PDT end a segment of a live HLS stream appears in its playlist, on
+ *                      the local clock ({@link HlsResolver#publishDelayMs}), 0 if unknown. Some channels publish
+ *                      segments tens of seconds after their PDT (Twitch: ~25 s seen), so a target of
+ *                      {@code now − liveLatencyTarget} would lie beyond the playlist forever ({@link LiveLatency})
  */
 public record ResolvedMedia(String title, long durationMs, SourceType sourceType, List<VideoVariant> variants,
                             List<AudioTrack> audioTracks, List<SubtitleTrack> subtitles, long expiresAtMs,
                             List<PlaylistEntry> playlist, Map<String, String> httpHeaders, long liveSegmentMs,
-                            long liveEdgeLagMs) {
+                            long livePublishDelayMs) {
 
     /** Without a measured live edge lag. */
     public ResolvedMedia(String title, long durationMs, SourceType sourceType, List<VideoVariant> variants,
