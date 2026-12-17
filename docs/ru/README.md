@@ -11,6 +11,7 @@
   часть встроена в клиент.
 - Лицензия — **GPL-3.0-only** (см. [LICENSE](../../LICENSE)); сторонние компоненты — в
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Что изменилось в каждой версии и с какой версией плагина она работает: [CHANGELOG.md](CHANGELOG.md).
 
 ## Содержание
 

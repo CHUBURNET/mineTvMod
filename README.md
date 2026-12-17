@@ -11,6 +11,7 @@ and hears the same sound.
   LAN games the server part is built into the client.
 - License: **GPL-3.0-only** (see [LICENSE](LICENSE)); third-party components are listed in
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- What changed in each version, and which plugin version it works with: [CHANGELOG.md](CHANGELOG.md).
 
 ## Contents
 
