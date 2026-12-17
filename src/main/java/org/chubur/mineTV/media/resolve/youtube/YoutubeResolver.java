@@ -133,7 +133,8 @@ public final class YoutubeResolver {
             ResolvedMedia m = HlsResolver.resolve(hls, title, SourceType.YOUTUBE, Map.of(), expiryOf(hls));
             List<SubtitleTrack> subs = subtitles(info);
             return new ResolvedMedia(title, ResolvedMedia.LIVE, SourceType.YOUTUBE, m.variants(), m.audioTracks(),
-                    subs.isEmpty() ? m.subtitles() : subs, m.expiresAtMs(), List.of(), m.httpHeaders(), m.liveSegmentMs());
+                    subs.isEmpty() ? m.subtitles() : subs, m.expiresAtMs(), List.of(), m.httpHeaders(), m.liveSegmentMs(),
+                    m.liveEdgeLagMs());
         }
         List<VideoVariant> variants = new ArrayList<>();
         long expires = Long.MAX_VALUE;

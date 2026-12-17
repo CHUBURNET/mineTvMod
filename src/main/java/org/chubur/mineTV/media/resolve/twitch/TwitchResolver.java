@@ -16,6 +16,7 @@ import org.chubur.mineTV.media.resolve.HlsResolver;
 import org.chubur.mineTV.media.resolve.Http;
 import org.chubur.mineTV.media.resolve.ResolveException;
 import org.chubur.mineTV.media.resolve.ResolvedMedia;
+import org.chubur.mineTV.media.resolve.VideoCodecs;
 import org.chubur.mineTV.protocol.type.SourceType;
 
 /**
@@ -177,7 +178,7 @@ public final class TwitchResolver {
             }
             if (e.status() == 403) {
                 // subscriber-only VODs and geo-blocked channels; the body does not say which reliably
-                throw new ResolveException(type == SourceType.TWITCH_VOD ? ResolveException.MEMBERS_ONLY
+                throw new ResolveException(type == SourceType.TWITCH_VOD ? ResolveException.SUBSCRIBERS_ONLY
                         : ResolveException.REGION, "usher: HTTP 403", e);
             }
             throw e;
@@ -186,7 +187,16 @@ public final class TwitchResolver {
 
     private static String common() {
         return "allow_source=true&allow_audio_only=true&fast_bread=true&playlist_include_framerate=true"
-                + "&player=twitchweb&p=" + (int) (Math.random() * 999_999) + "&supported_codecs=avc1";
+                + "&player=twitchweb&p=" + (int) (Math.random() * 999_999) + "&supported_codecs=" + supportedCodecs();
+    }
+
+    /**
+     * The {@code supported_codecs} usher gets: H.264 always, HEVC (Enhanced Broadcasting) when the loaded FFmpeg
+     * decodes it. AV1 is not asked for: the bundled build decodes it only with libaom, too slow for live 1080p60
+     * in software, and usher still lists H.264 renditions next to HEVC ones.
+     */
+    public static String supportedCodecs() {
+        return VideoCodecs.decodable("hvc1") ? "h265,h264" : "h264";
     }
 
     /** Access token for a live channel ({@code live}) or a VOD. */
@@ -205,9 +215,19 @@ public final class TwitchResolver {
         Token token = new Token(str(o, "value", ""), str(o, "signature", ""));
         String forbidden = token.forbiddenReason();
         if (forbidden != null) {
-            throw new ResolveException(ResolveException.REGION, "Twitch refused playback: " + forbidden);
+            throw new ResolveException(forbiddenKey(forbidden), "Twitch refused playback: " + forbidden);
         }
         return token;
+    }
+
+    /**
+     * Error key for a token's refusal: entitlement reasons ({@code UNAUTHORIZED_ENTITLEMENTS}, sub-only streams)
+     * mean subscribers only; geo-blocks and anything else are reported as region restrictions.
+     */
+    public static String forbiddenKey(String reason) {
+        String r = reason.toUpperCase(java.util.Locale.ROOT);
+        return r.contains("ENTITLEMENT") || r.contains("SUB") ? ResolveException.SUBSCRIBERS_ONLY
+                : ResolveException.REGION;
     }
 
     private static JsonObject gql(String query, JsonObject variables) throws IOException, InterruptedException {

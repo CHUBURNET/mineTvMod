@@ -18,6 +18,10 @@ public final class ResolveException extends IOException {
     public static final String NOT_LIVE = "minetv.error.not_live";
     public static final String BOT_CHECK = "minetv.error.bot_check";
     public static final String NOTHING_PLAYABLE = "minetv.error.nothing_playable";
+    /** Twitch: a subscriber-only stream or VOD. */
+    public static final String SUBSCRIBERS_ONLY = "minetv.error.subscribers_only";
+    /** Every video rendition uses a codec the loaded FFmpeg cannot decode. */
+    public static final String UNSUPPORTED_CODEC = "minetv.error.unsupported_codec";
 
     private final String key;
 

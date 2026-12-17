@@ -3,6 +3,9 @@ package org.chubur.mineTV.media;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import org.chubur.mineTV.media.resolve.ResolveException;
+import org.chubur.mineTV.media.resolve.VideoCodecs;
+import org.chubur.mineTV.media.resolve.twitch.TwitchResolver;
 import org.chubur.mineTV.media.resolve.twitch.TwitchUrl;
 import org.chubur.mineTV.protocol.type.SourceType;
 import org.junit.jupiter.api.Test;
@@ -42,5 +45,25 @@ class TwitchUrlTest {
         assertThrows(IllegalArgumentException.class, () -> TwitchUrl.parse("https://www.twitch.tv/"));
         assertThrows(IllegalArgumentException.class, () -> TwitchUrl.parse("https://www.twitch.tv/videos/abc"));
         assertThrows(IllegalArgumentException.class, () -> TwitchUrl.parse("https://www.twitch.tv/bad.name"));
+    }
+
+    @Test
+    void refusalsMapToTheirOwnMessages() {
+        assertEquals(ResolveException.SUBSCRIBERS_ONLY, TwitchResolver.forbiddenKey("UNAUTHORIZED_ENTITLEMENTS"));
+        assertEquals(ResolveException.REGION, TwitchResolver.forbiddenKey("GEOBLOCKED RU"));
+        assertEquals(ResolveException.REGION, TwitchResolver.forbiddenKey("forbidden"));
+    }
+
+    @Test
+    void usherGetsOnlyDecodableCodecs() {
+        try {
+            VideoCodecs.setDecodable(java.util.Set.of(VideoCodecs.H264));
+            assertEquals("h264", TwitchResolver.supportedCodecs());
+            VideoCodecs.setDecodable(java.util.Set.of(VideoCodecs.H264, VideoCodecs.HEVC, VideoCodecs.AV1));
+            assertEquals("h265,h264", TwitchResolver.supportedCodecs(), "AV1 is not asked for (libaom too slow)");
+        } finally {
+            VideoCodecs.setDecodable(java.util.Set.of(VideoCodecs.H264, VideoCodecs.HEVC, VideoCodecs.VP8,
+                    VideoCodecs.VP9, VideoCodecs.AV1));
+        }
     }
 }

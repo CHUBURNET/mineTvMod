@@ -41,6 +41,9 @@ public record PlaybackPlan(String videoUrl, String audioUrl, boolean hls, boolea
         }
         VideoVariant v = chooseVariant(m.variants(), quality, maxHeight,
                 x -> x.audioGroup() == null ? 1 : groupCost.getOrDefault(x.audioGroup(), 1));
+        if (v == null && undecodable(m)) {
+            return null; // video exists but none of it decodes: no audio-only fallback
+        }
         AudioTrack a = null;
         if (v == null || v.videoOnly()) {
             List<AudioTrack> candidates = new ArrayList<>();
@@ -84,6 +87,8 @@ public record PlaybackPlan(String videoUrl, String audioUrl, boolean hls, boolea
      */
     static VideoVariant chooseVariant(List<VideoVariant> variants, String quality, int maxHeight,
                                       java.util.function.ToIntFunction<VideoVariant> audioCost) {
+        // only what the loaded FFmpeg decodes (Twitch Enhanced Broadcasting adds HEVC/AV1 renditions)
+        variants = variants.stream().filter(v -> VideoCodecs.decodable(v.codec())).toList();
         if (variants.isEmpty()) {
             return null;
         }
@@ -120,6 +125,11 @@ public record PlaybackPlan(String videoUrl, String audioUrl, boolean hls, boolea
                 .thenComparingInt(v -> -audioCost.applyAsInt(v))
                 .thenComparingLong(VideoVariant::bitrate);
         return atHeight.stream().max(order).orElseThrow();
+    }
+
+    /** @return whether {@code m} has video variants and none of them uses a codec the loaded FFmpeg decodes */
+    public static boolean undecodable(ResolvedMedia m) {
+        return !m.variants().isEmpty() && m.variants().stream().noneMatch(v -> VideoCodecs.decodable(v.codec()));
     }
 
     /** Relative software decode cost (higher = more expensive); unknown codecs count as cheap. */

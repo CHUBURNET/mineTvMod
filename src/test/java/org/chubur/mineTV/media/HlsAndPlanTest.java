@@ -16,6 +16,7 @@ import org.chubur.mineTV.media.resolve.ResolvedMedia;
 import org.chubur.mineTV.media.resolve.ResolvedMedia.AudioKind;
 import org.chubur.mineTV.media.resolve.ResolvedMedia.AudioTrack;
 import org.chubur.mineTV.media.resolve.ResolvedMedia.VideoVariant;
+import org.chubur.mineTV.media.resolve.VideoCodecs;
 import org.chubur.mineTV.protocol.type.SourceType;
 import org.junit.jupiter.api.Test;
 
@@ -308,5 +309,91 @@ class HlsAndPlanTest {
         assertEquals(5000, HlsResolver.liveSegmentMs(m), "the short ad segment does not count");
         HlsPlaylist.Media vod = HlsPlaylist.parseMedia(live + "#EXT-X-ENDLIST\n", URI.create("https://h/x.m3u8"));
         assertEquals(0, HlsResolver.liveSegmentMs(vod));
+    }
+
+    @Test
+    void codecFamilies() {
+        assertEquals(VideoCodecs.H264, VideoCodecs.family("avc1.64002A"));
+        assertEquals(VideoCodecs.HEVC, VideoCodecs.family("hvc1.2.4.L153.B0"));
+        assertEquals(VideoCodecs.HEVC, VideoCodecs.family("hev1.1.6.L120.90"));
+        assertEquals(VideoCodecs.HEVC, VideoCodecs.family("dvh1.05.06"));
+        assertEquals(VideoCodecs.AV1, VideoCodecs.family("av01.0.12M.10"));
+        assertEquals(VideoCodecs.VP9, VideoCodecs.family("vp09.00.40.08"));
+        assertEquals(VideoCodecs.VP9, VideoCodecs.family("vp9"));
+        assertEquals("", VideoCodecs.family(""));
+        assertEquals("", VideoCodecs.family(null));
+        assertEquals("", VideoCodecs.family("mp4a.40.2"));
+    }
+
+    /** Twitch Enhanced Broadcasting: HEVC/AV1 renditions next to H.264 ones (a stintik-like master playlist). */
+    private static final List<VideoVariant> ENHANCED = List.of(
+            new VideoVariant(2560, 1440, 60, 9_000_000, "av01.0.12M.08", "1440av1", false, null, true, "1440p60"),
+            new VideoVariant(2560, 1440, 60, 10_000_000, "hvc1.1.2.L150.90", "1440hevc", false, null, true, "1440p60"),
+            new VideoVariant(1920, 1080, 60, 6_000_000, "hvc1.1.2.L123.90", "1080hevc", false, null, true, "1080p60"),
+            new VideoVariant(1920, 1080, 60, 8_000_000, "avc1.64002A", "1080avc", false, null, true, "1080p60"),
+            new VideoVariant(1280, 720, 60, 3_000_000, "avc1.4D401F", "720avc", false, null, true, "720p60"));
+
+    private static String pick(String quality, int maxHeight) {
+        ResolvedMedia m = new ResolvedMedia("t", ResolvedMedia.LIVE, SourceType.TWITCH_LIVE, ENHANCED, List.of(),
+                List.of(), 0, List.of(), Map.of());
+        return PlaybackPlan.choose(m, quality, "default", maxHeight).variant().url();
+    }
+
+    @Test
+    void undecodableCodecsAreNeverChosen() {
+        try {
+            VideoCodecs.setDecodable(java.util.Set.of(VideoCodecs.H264));
+            assertEquals("1080avc", pick("auto", 2160));
+            assertEquals("1080avc", pick("1440p60", 2160),
+                    "1440p exists only in HEVC/AV1: the nearest decodable lower quality");
+            VideoCodecs.setDecodable(java.util.Set.of(VideoCodecs.H264, VideoCodecs.HEVC));
+            assertEquals("1440hevc", pick("auto", 2160));
+            assertEquals("1080avc", pick("auto", 1080),
+                    "equal quality: H.264 over HEVC");
+            VideoCodecs.setDecodable(java.util.Set.of(VideoCodecs.H264, VideoCodecs.HEVC, VideoCodecs.AV1));
+            assertEquals("1440hevc", pick("1440p60", 2160),
+                    "equal quality: HEVC over AV1");
+
+            VideoCodecs.setDecodable(java.util.Set.of(VideoCodecs.H264));
+            ResolvedMedia hevcOnly = new ResolvedMedia("t", ResolvedMedia.LIVE, SourceType.TWITCH_LIVE,
+                    ENHANCED.subList(1, 3), List.of(), List.of(), 0, List.of(), Map.of());
+            assertTrue(PlaybackPlan.undecodable(hevcOnly));
+            assertNull(PlaybackPlan.choose(hevcOnly, "auto", "default", 1080));
+            assertFalse(PlaybackPlan.undecodable(new ResolvedMedia("t", ResolvedMedia.LIVE,
+                    SourceType.TWITCH_LIVE, ENHANCED, List.of(), List.of(), 0, List.of(), Map.of())));
+        } finally {
+            VideoCodecs.setDecodable(java.util.Set.of(VideoCodecs.H264, VideoCodecs.HEVC, VideoCodecs.VP8,
+                    VideoCodecs.VP9, VideoCodecs.AV1));
+        }
+    }
+
+    @Test
+    void liveEdgeLagFromTheNewestSegmentPdt() {
+        String live = """
+                #EXTM3U
+                #EXT-X-TARGETDURATION:2
+                #EXT-X-MEDIA-SEQUENCE:7
+                #EXT-X-PROGRAM-DATE-TIME:2026-12-16T13:00:00.000Z
+                #EXTINF:2.000,
+                a.mp4
+                #EXTINF:2.000,
+                b.mp4
+                """;
+        HlsPlaylist.Media m = HlsPlaylist.parseMedia(live, URI.create("https://h/x.m3u8"));
+        long edge = java.time.Instant.parse("2026-12-16T13:00:04Z").toEpochMilli();
+        assertEquals(25_000, HlsResolver.liveEdgeLagMs(m, edge + 25_000), "stintik: the edge 25 s behind");
+        assertEquals(0, HlsResolver.liveEdgeLagMs(m, edge - 500), "an edge ahead of the clock is no lag");
+        HlsPlaylist.Media vod = HlsPlaylist.parseMedia(live + "#EXT-X-ENDLIST\n", URI.create("https://h/x.m3u8"));
+        assertEquals(0, HlsResolver.liveEdgeLagMs(vod, edge + 25_000));
+    }
+
+    @Test
+    void liveLatencyCoversTheEdgeLag() {
+        assertEquals(8_000, HlsResolver.liveLatencyMs(8_000, 2_000, 0));
+        assertEquals(18_000, HlsResolver.liveLatencyMs(8_000, 6_000, 0), "three segments");
+        // 25 s lag, 2 s segments: rounded up to 26 s plus two segments
+        assertEquals(30_000, HlsResolver.liveLatencyMs(8_000, 2_000, 25_000));
+        assertEquals(8_000, HlsResolver.liveLatencyMs(8_000, 2_000, 1_000), "a lag inside the latency changes nothing");
+        assertEquals(7_000, HlsResolver.liveLatencyMs(1_000, 0, 4_500), "no segment length: 1 s steps");
     }
 }

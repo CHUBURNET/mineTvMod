@@ -4,6 +4,8 @@ import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import org.chubur.mineTV.media.ffmpeg.Ffmpeg;
 import org.chubur.mineTV.media.ffmpeg.FfmpegLibrary;
+import org.chubur.mineTV.media.ffmpeg.VideoDecoders;
+import org.chubur.mineTV.media.resolve.VideoCodecs;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,6 +44,9 @@ public final class NativeFfmpeg {
                 LOG.info("FFmpeg loaded in {} ms ({}, {})", (System.nanoTime() - t0) / 1_000_000,
                         FfmpegLibrary.usedConfiguredPath() ? "ffmpegLibraryPath"
                                 : FfmpegLibrary.usesBundled() ? "bundled" : "system", FfmpegLibrary.describe(ff));
+                VideoDecoders decoders = VideoDecoders.probe(ff);
+                VideoCodecs.setDecodable(decoders.decoders().keySet());
+                LOG.info("FFmpeg video decoders: {}", decoders.describe());
                 return ff;
             } catch (FfmpegLibrary.UnavailableException e) {
                 failure = e.getMessage();

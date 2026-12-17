@@ -76,6 +76,7 @@ public final class Ffmpeg {
     private final MethodHandle avDictGet;
 
     private final MethodHandle avcodecFindDecoder;
+    private final MethodHandle avcodecFindDecoderByName;
     private final MethodHandle avcodecAllocContext3;
     private final MethodHandle avcodecParametersToContext;
     private final MethodHandle avcodecOpen2;
@@ -172,6 +173,7 @@ public final class Ffmpeg {
         avDictGet = b.bind("av_dict_get", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT));
 
         avcodecFindDecoder = b.bind("avcodec_find_decoder", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+        avcodecFindDecoderByName = b.bind("avcodec_find_decoder_by_name", FunctionDescriptor.of(ADDRESS, ADDRESS));
         avcodecAllocContext3 = b.bind("avcodec_alloc_context3", FunctionDescriptor.of(ADDRESS, ADDRESS));
         avcodecParametersToContext = b.bind("avcodec_parameters_to_context",
                 FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
@@ -528,6 +530,20 @@ public final class Ffmpeg {
         } catch (Throwable t) {
             throw rethrow(t);
         }
+    }
+
+    /** @return the decoder with this name ({@code hevc}, {@code libaom-av1}, …), or NULL */
+    public MemorySegment findDecoder(String name) {
+        try (Arena a = Arena.ofConfined()) {
+            return (MemorySegment) avcodecFindDecoderByName.invokeExact(a.allocateFrom(name));
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /** @return the short name of a decoder ({@code AVCodec.name}) */
+    public static String decoderName(MemorySegment codec) {
+        return codec.reinterpret(64).get(ADDRESS, FfmpegLayouts.CODEC_NAME).reinterpret(64).getString(0);
     }
 
     /** @return a new codec context */

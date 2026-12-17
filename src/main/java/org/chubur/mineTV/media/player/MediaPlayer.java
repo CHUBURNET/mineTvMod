@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.chubur.mineTV.media.ffmpeg.Ffmpeg;
 import org.chubur.mineTV.media.ffmpeg.HardwareDecoder;
+import org.chubur.mineTV.media.ffmpeg.VideoDecoders;
 import org.chubur.mineTV.media.ffmpeg.FfmpegLayouts;
 import org.chubur.mineTV.media.hls.LiveHlsFeed;
 import org.chubur.mineTV.media.io.FfmpegHttpIo;
@@ -1619,6 +1620,9 @@ public final class MediaPlayer implements AutoCloseable {
     private MemorySegment openDecoder(StreamInfo si, boolean video, boolean hardware) {
         int codecId = Ffmpeg.i32(si.par, FfmpegLayouts.PAR_CODEC_ID);
         MemorySegment codec = ff.findDecoder(codecId);
+        if (!codec.equals(MemorySegment.NULL) && !hardware) {
+            codec = VideoDecoders.softwareFor(ff, codec); // FFmpeg's own av1 decoder is hardware-only
+        }
         if (codec.equals(MemorySegment.NULL)) {
             fail("no decoder for codec id " + codecId);
             return MemorySegment.NULL;
@@ -1639,6 +1643,11 @@ public final class MediaPlayer implements AutoCloseable {
             }
             r = ff.codecOpen(cctx, codec);
         }
+        if (hardware && hwWhy != null && !VideoDecoders.softwareFor(ff, codec).equals(codec)) {
+            // the hardware-only av1 decoder without a device: open the software one instead
+            ff.codecFreeContext(cctx);
+            return openDecoder(si, video, false);
+        }
         if (r < 0 && hardware && hwWhy == null) {
             ff.codecFreeContext(cctx);
             LOG.warn("Hardware decoder for {} did not open ({}), using software", Http.shorten(url), ff.error(r));
@@ -1651,7 +1660,7 @@ public final class MediaPlayer implements AutoCloseable {
             fail("cannot open decoder: " + ff.error(r));
             return MemorySegment.NULL;
         }
-        String name = codec.reinterpret(64).get(ADDRESS, FfmpegLayouts.CODEC_NAME).reinterpret(64).getString(0);
+        String name = Ffmpeg.decoderName(codec);
         if (video) {
             videoCodec = name;
             videoHardwareAttached = hardware && hwWhy == null;

@@ -34,6 +34,7 @@ import org.chubur.mineTV.media.player.MediaPlayer;
 import org.chubur.mineTV.media.player.SmoothedClock;
 import org.chubur.mineTV.media.player.VideoFrame;
 import org.chubur.mineTV.media.resolve.Http;
+import org.chubur.mineTV.media.resolve.HlsResolver;
 import org.chubur.mineTV.media.resolve.PlaybackPlan;
 import org.chubur.mineTV.media.resolve.ResolveException;
 import org.chubur.mineTV.media.resolve.ResolvedMedia;
@@ -89,6 +90,8 @@ public final class ScreenPlayers {
     static final long REVISION_SEEK_US = 200_000;
     /** Buffering shorter than this shows no overlay (a local seek takes ~10 ms). */
     private static final long OVERLAY_DELAY_NANOS = 300_000_000L;
+    /** A player that has shown no picture this long after it started gets an error on the screen. */
+    static final long NO_PICTURE_NANOS = Long.getLong("minetv.noPictureMs", 20_000) * 1_000_000L;
     /** A switch candidate that is not in sync after this long is dropped (the old player keeps playing). */
     static final long CANDIDATE_TIMEOUT_NANOS = 20_000_000_000L;
     /**
@@ -142,6 +145,9 @@ public final class ScreenPlayers {
         long lastStatsNanos = System.nanoTime();
         long lastClockUs = SmoothedClock.NONE;
         boolean uploaded;
+        /** when the current player was created ({@link System#nanoTime()}), 0 without one */
+        long playerStartNanos;
+        boolean noPictureLogged;
         int renderFrames;
         int uploads;
         /** frames uploaded since the player was opened (M7 measurements) */
@@ -542,6 +548,13 @@ public final class ScreenPlayers {
         p.quality = MineTvSettings.quality(t.screenId());
         p.audioTrack = MineTvSettings.audioTrack(t.screenId());
         PlaybackPlan plan = PlaybackPlan.choose(m, p.quality, p.audioTrack, maxDecodeHeight());
+        if (plan == null && PlaybackPlan.undecodable(m)) {
+            p.errorKey = ResolveException.UNSUPPORTED_CODEC;
+            p.errorDetail = "no decoder for " + m.variants().stream().map(v -> v.codec()).distinct().toList();
+            LOG.warn("Screen '{}': {} has only undecodable video ({})", t.name(), Http.shorten(t.url()),
+                    p.errorDetail);
+            return false;
+        }
         if (plan == null) {
             p.errorKey = ResolveException.NOTHING_PLAYABLE;
             p.errorDetail = m.isPlaylist() ? "a playlist URL: add it with the playlist import" : "no playable stream";
@@ -557,10 +570,13 @@ public final class ScreenPlayers {
         }
         MediaPlayer.Options options = startOptions(p, t, local, false);
         p.player = new MediaPlayer(ff, source(p, plan), options, OpenAlAudioOutput::open);
+        p.playerStartNanos = System.nanoTime();
+        p.noPictureLogged = false;
         LOG.info("Screen '{}' ({}) opening {} [{}{}{}] at {} ms", t.name(), t.mode(), Http.shorten(t.url()),
                 plan.variant() == null ? "audio only" : plan.variant().label(),
                 plan.audio() == null ? "" : ", audio " + plan.audio().name() + " [" + plan.audio().language() + "]",
-                p.live ? ", live, PDT epoch " + java.time.Instant.ofEpochMilli(p.liveEpochMs) : "",
+                p.live ? ", live, latency " + liveLatencyMs(p) + " ms (playlist edge lag "
+                        + (p.media == null ? 0 : p.media.liveEdgeLagMs()) + " ms)" : "",
                 options.startUs() / 1000);
         return true;
     }
@@ -597,14 +613,19 @@ public final class ScreenPlayers {
     }
 
     /**
-     * The latency this live stream is shown at: the client's {@code liveLatencyTarget}, raised to three
-     * segment durations for streams with long segments (YouTube live: 5 s segments whose newest one ends up to
-     * ~6 s before now, so 8 s starved the feed every few segments). The segment duration comes from the
-     * playlist, so all clients raise it alike.
+     * The latency this live stream is shown at ({@link HlsResolver#liveLatencyMs}): the client's
+     * {@code liveLatencyTarget}, raised to three segment durations for streams with long segments (YouTube live:
+     * 5 s segments whose newest one ends up to ~6 s before now) and behind the playlist edge for streams that
+     * publish segments late (some Twitch channels: ~25 s after their PDT, so {@code now − 8 s} was never in the
+     * playlist and no frame was ever shown). Segment duration and edge lag come from the playlist at resolve time.
      */
-    private static long liveLatencyMs(Playback p) {
+    private long liveLatencyMs(Playback p) {
         long seg = p.media == null ? 0 : p.media.liveSegmentMs();
-        return Math.max(liveLatencyMs(), 3 * seg);
+        long lag = p.media == null ? 0 : p.media.liveEdgeLagMs();
+        if (lag > 0) {
+            lag += Math.round(serverOffsetMs); // measured on this client's clock, the target uses the server's
+        }
+        return HlsResolver.liveLatencyMs(liveLatencyMs(), seg, lag);
     }
 
     /** The client's {@code liveLatencyTarget} (a minimum, see {@link #liveLatencyMs(Playback)}). */
@@ -1403,6 +1424,10 @@ public final class ScreenPlayers {
             return List.of(Component.translatable("minetv.overlay.error"),
                     Component.literal(e.length() > 80 ? e.substring(0, 80) + "…" : e));
         }
+        if (noPicture(t, p, mp, now)) {
+            return List.of(Component.translatable(p.live ? "minetv.overlay.no_picture_live"
+                    : "minetv.overlay.no_picture"), Component.translatable("minetv.overlay.no_picture_hint"));
+        }
         LocalState ls = localStates.get(t.screenId());
         if (t.mode() == PlaybackMode.LOCAL && ls != null && ls.ended) {
             return List.of(Component.translatable("minetv.overlay.waiting_next"));
@@ -1415,6 +1440,25 @@ public final class ScreenPlayers {
         }
         // A live stream has no badge on the screen: its status is shown in the menu and in /mtvclient debug.
         return List.of();
+    }
+
+    /**
+     * Whether a player that should show video has shown no picture for {@link #NO_PICTURE_NANOS}: the screen then
+     * says so instead of staying black or "loading" forever (a live target outside the playlist, a stream the
+     * decoder cannot read, a server that stopped sending). Media without video (radio, audio only) is exempt.
+     */
+    private boolean noPicture(PlaybackTarget t, Playback p, MediaPlayer mp, long now) {
+        if (p.uploaded || !t.videoActive() || p.playerStartNanos == 0 || now - p.playerStartNanos < NO_PICTURE_NANOS
+                || mp.state() != MediaPlayer.State.OPENING && !mp.hasVideo()) {
+            return false;
+        }
+        if (!p.noPictureLogged) {
+            p.noPictureLogged = true;
+            LOG.warn("Screen '{}': no picture {} s after opening {} (state {}, {})", t.name(),
+                    (now - p.playerStartNanos) / 1_000_000_000L, Http.shorten(t.url()), mp.state(),
+                    p.live ? "live, latency " + liveLatencyMs(p) + " ms" : "video");
+        }
+        return true;
     }
 
     // ================================================================== debug
