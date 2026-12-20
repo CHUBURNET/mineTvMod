@@ -127,6 +127,17 @@ public record PlaybackPlan(String videoUrl, String audioUrl, boolean hls, boolea
         return atHeight.stream().max(order).orElseThrow();
     }
 
+    /**
+     * @return the distinct heights (short side) of the decodable variants up to {@code maxHeight}, lowest first:
+     *         the steps adaptive "auto" quality moves along; empty when there is nothing to choose between
+     */
+    public static List<Integer> qualitySteps(List<VideoVariant> variants, int maxHeight) {
+        List<Integer> out = variants.stream().filter(v -> VideoCodecs.decodable(v.codec()))
+                .mapToInt(VideoVariant::quality).filter(h -> h > 0 && h <= maxHeight).distinct().sorted()
+                .boxed().toList();
+        return out.size() < 2 ? List.of() : out;
+    }
+
     /** @return whether {@code m} has video variants and none of them uses a codec the loaded FFmpeg decodes */
     public static boolean undecodable(ResolvedMedia m) {
         return !m.variants().isEmpty() && m.variants().stream().noneMatch(v -> VideoCodecs.decodable(v.codec()));

@@ -10,6 +10,26 @@
 
 ## [Unreleased]
 
+## [1.0.0-beta.6] - 2026-12-21
+
+Протокол v2. Совместим с плагином MineTV **1.0.0-beta.2 и новее**. Только Minecraft **26.2.x**.
+
+### Added
+
+- Качество «Авто» подстраивается под соединение: после двух провалов (буферизация во время воспроизведения) за
+  минуту экран переходит на одну ступень качества ниже, а через 90 секунд без провалов пробует ступень выше. Если
+  после шага вверх провалы возвращаются, следующая попытка ждёт вдвое дольше (до 8 минут). Переключение — обычное
+  бесшовное, синхронизация не меняется. Качество, выбранное в меню вручную, не трогается; `/mtvclient debug`
+  показывает текущий предел.
+
+### Fixed
+
+- Игра падала (EXCEPTION_ACCESS_VIOLATION в `avformat-62.dll`), когда заканчивалась трансляция, когда закрывали
+  трансляцию Twitch или когда из очереди удаляли видео, которое сейчас играет, — у всех игроков, смотревших этот
+  экран.
+- При смене аудиоустройства в лог писалась одинаковая строка «OpenAL context changed» по разу на каждый экран;
+  теперь одна строка на событие.
+
 ## [1.0.0-beta.5] - 2026-12-17
 
 Протокол v2. Совместим с плагином MineTV **1.0.0-beta.2 и новее**. Только Minecraft **26.2.x**.
@@ -140,7 +160,8 @@
 - Настройки клиента (`/mtvclient options`, Mod Menu), `/mtvclient debug` и `/mtvclient status`.
 - Совместимость с Sodium и Iris (Iris только на OpenGL).
 
-[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.5...HEAD
+[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.6...HEAD
+[1.0.0-beta.6]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.5...v1.0.0-beta.6
 [1.0.0-beta.5]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.4...v1.0.0-beta.5
 [1.0.0-beta.4]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.3...v1.0.0-beta.4
 [1.0.0-beta.3]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.2...v1.0.0-beta.3

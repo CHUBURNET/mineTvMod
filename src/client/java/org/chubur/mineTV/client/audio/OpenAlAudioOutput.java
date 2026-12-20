@@ -4,6 +4,7 @@ import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
 import org.chubur.mineTV.media.player.AudioOutput;
 import org.chubur.mineTV.media.player.ChunkTimeline;
+import org.chubur.mineTV.media.player.ContextChanges;
 import org.chubur.mineTV.media.player.SilentAudioOutput;
 import org.lwjgl.openal.AL;
 import org.lwjgl.openal.AL10;
@@ -36,6 +37,8 @@ public final class OpenAlAudioOutput implements AudioOutput {
     private static final int BUFFERS = 16;
     /** sources generated and not yet deleted (debug / M7 leak measurements) */
     private static final java.util.concurrent.atomic.AtomicInteger LIVE = new java.util.concurrent.atomic.AtomicInteger();
+    /** Logs a context change once for all sources. */
+    private static final ContextChanges CONTEXT_CHANGES = new ContextChanges();
 
     /** outputs not closed yet, for {@link #closeAllNow()} */
     private static final java.util.Set<OpenAlAudioOutput> OPEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -135,6 +138,7 @@ public final class OpenAlAudioOutput implements AudioOutput {
         AL10.alSourcef(src, AL10.AL_GAIN, 0f);
         ALCapabilities caps = AL.getCapabilities();
         context = ctx;
+        CONTEXT_CHANGES.firstToSee(ctx); // the context sources open on is no news
         latencyExt = caps.AL_SOFT_source_latency;
         spatialExt = caps.AL_SOFT_source_spatialize;
         source = src;
@@ -162,7 +166,10 @@ public final class OpenAlAudioOutput implements AudioOutput {
         if (ctx == context && source != 0) {
             return true;
         }
-        LOG.info("OpenAL context changed; reopening the MineTV audio source");
+        if (CONTEXT_CHANGES.firstToSee(ctx)) {
+            LOG.info(ctx == 0L ? "OpenAL context gone (audio device change); MineTV audio waits for the new one"
+                    : "OpenAL context changed; reopening the MineTV audio sources");
+        }
         if (source != 0) {
             LIVE.decrementAndGet(); // gone with the old context
         }

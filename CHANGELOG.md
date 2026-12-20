@@ -11,6 +11,25 @@ their protocol versions are equal; each entry names the protocol and the oldest 
 
 ## [Unreleased]
 
+## [1.0.0-beta.6] - 2026-12-21
+
+Protocol v2. Compatible with the MineTV plugin **1.0.0-beta.2 or newer**. Minecraft **26.2.x** only.
+
+### Added
+
+- "Auto" quality adapts to the connection: after two stalls (buffering while playing) within a minute the screen
+  switches one quality step down, and after 90 seconds without a stall it tries one step up again. A step up that
+  stalls again waits twice as long before the next try (up to 8 minutes). The switch is the usual seamless one, so
+  synchronisation does not change. A quality chosen in the menu is never changed; `/mtvclient debug` shows the
+  current limit.
+
+### Fixed
+
+- The game crashed (EXCEPTION_ACCESS_VIOLATION in `avformat-62.dll`) when a live stream ended, when a Twitch
+  stream was closed, or when the playing item was removed from the queue — on every player watching that screen.
+- Changing the audio device wrote the same "OpenAL context changed" line to the log once per screen; it is now one
+  line per change.
+
 ## [1.0.0-beta.5] - 2026-12-17
 
 Protocol v2. Compatible with the MineTV plugin **1.0.0-beta.2 or newer**. Minecraft **26.2.x** only.
@@ -142,7 +161,8 @@ Protocol v1. Works with the MineTV plugin **1.0.0-beta.1** only.
 - Client settings (`/mtvclient options`, Mod Menu), `/mtvclient debug` and `/mtvclient status`.
 - Compatible with Sodium and Iris (Iris on OpenGL only).
 
-[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.5...HEAD
+[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.6...HEAD
+[1.0.0-beta.6]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.5...v1.0.0-beta.6
 [1.0.0-beta.5]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.4...v1.0.0-beta.5
 [1.0.0-beta.4]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.3...v1.0.0-beta.4
 [1.0.0-beta.3]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.2...v1.0.0-beta.3

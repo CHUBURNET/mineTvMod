@@ -4,17 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.chubur.mineTV.media.ffmpeg.Ffmpeg;
 import org.chubur.mineTV.media.ffmpeg.FfmpegLibrary;
 import org.chubur.mineTV.media.io.FfmpegHttpIo;
@@ -48,7 +43,7 @@ class PlayerChurnStressTest {
     /** The HLS cases still kill the JVM on beta.3 (I/O upcalls from FFmpeg's HLS demuxer): PLAN.md, beta.3. */
     static final String HLS_CRASH = "crashes the JVM: FFmpeg HLS demuxer + Java I/O upcalls (PLAN.md, beta.3)";
     private static Ffmpeg ff;
-    private static FileServer server;
+    private static LocalMediaServer server;
     private static String base;
     private static Path dir;
 
@@ -61,7 +56,7 @@ class PlayerChurnStressTest {
         ff = FfmpegLibrary.loadFromDirectory(Path.of(System.getProperty("minetv.test.natives")));
         dir = Path.of(System.getProperty("java.io.tmpdir"), "minetv-stress-media");
         makeMedia(cli, dir);
-        server = new FileServer();
+        server = new LocalMediaServer(dir);
         base = "http://127.0.0.1:" + server.port() + "/";
     }
 
@@ -397,162 +392,5 @@ class PlayerChurnStressTest {
         cmd.addAll(List.of(args));
         Process p = new ProcessBuilder(cmd).inheritIO().start();
         assertEquals(0, p.waitFor(), "ffmpeg failed: " + cmd);
-    }
-
-    private static final Pattern RANGE = Pattern.compile("bytes=(\\d+)-(\\d*)");
-
-    /**
-     * A minimal HTTP/1.1 file server (keep-alive, {@code Range}, 0–15 ms delay per request), one thread per
-     * connection. Not {@code com.sun.net.httpserver}: it keeps every connection a client dropped in the middle of
-     * a response in {@code ServerImpl.allConnections} with its 128 kB write buffer (518 of them after 150 player
-     * cycles), which filled the 512 MB test heap although the sockets were closed.
-     */
-    private static final class FileServer implements AutoCloseable {
-        private final java.net.ServerSocket socket = new java.net.ServerSocket(0, 64,
-                java.net.InetAddress.getLoopbackAddress());
-        private final java.util.Set<java.net.Socket> open = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-        FileServer() throws IOException {
-            Thread t = new Thread(this::accept, "stress-http-accept");
-            t.setDaemon(true);
-            t.start();
-        }
-
-        int port() {
-            return socket.getLocalPort();
-        }
-
-        private void accept() {
-            while (!socket.isClosed()) {
-                try {
-                    java.net.Socket c = socket.accept();
-                    open.add(c);
-                    Thread t = new Thread(() -> connection(c), "stress-http");
-                    t.setDaemon(true);
-                    t.start();
-                } catch (IOException e) {
-                    return; // closed
-                }
-            }
-        }
-
-        private void connection(java.net.Socket c) {
-            try (c; java.io.InputStream in = new java.io.BufferedInputStream(c.getInputStream());
-                 OutputStream out = new java.io.BufferedOutputStream(c.getOutputStream(), 64 << 10)) {
-                while (true) {
-                    String request = line(in);
-                    if (request == null || request.isEmpty()) {
-                        return;
-                    }
-                    String range = null;
-                    for (String h = line(in); h != null && !h.isEmpty(); h = line(in)) {
-                        int colon = h.indexOf(':');
-                        if (colon > 0 && h.substring(0, colon).strip().equalsIgnoreCase("range")) {
-                            range = h.substring(colon + 1).strip();
-                        }
-                    }
-                    String[] parts = request.split(" ");
-                    respond(parts[0], parts.length > 1 ? parts[1] : "/", range, out);
-                    out.flush();
-                }
-            } catch (IOException e) {
-                // the player closed the connection
-            } finally {
-                open.remove(c);
-            }
-        }
-
-        private static String line(java.io.InputStream in) throws IOException {
-            StringBuilder b = new StringBuilder();
-            for (int ch = in.read(); ch >= 0; ch = in.read()) {
-                if (ch == '\n') {
-                    return b.toString().strip();
-                }
-                b.append((char) ch);
-            }
-            return b.isEmpty() ? null : b.toString();
-        }
-
-        private static void respond(String method, String target, String range, OutputStream out)
-                throws IOException {
-            try {
-                Thread.sleep(ThreadLocalRandom.current().nextInt(16));
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            String path = java.net.URI.create(target).getPath();
-            Path f = dir.resolve(path.substring(1)).normalize();
-            if (!f.startsWith(dir) || !Files.isRegularFile(f)) {
-                head(out, "404 Not Found", 0, null, null);
-                return;
-            }
-            long size = Files.size(f);
-            String name = f.getFileName().toString();
-            String type = name.endsWith(".m3u8") ? "application/vnd.apple.mpegurl"
-                    : name.endsWith(".ts") ? "video/mp2t" : "video/mp4";
-            long from = 0;
-            long to = size - 1;
-            String status = "200 OK";
-            String contentRange = null;
-            Matcher m = range == null ? null : RANGE.matcher(range);
-            if (m != null && m.matches()) {
-                from = Long.parseLong(m.group(1));
-                if (!m.group(2).isEmpty()) {
-                    to = Math.min(to, Long.parseLong(m.group(2)));
-                }
-                if (from >= size) {
-                    head(out, "416 Range Not Satisfiable", 0, null, "bytes */" + size);
-                    return;
-                }
-                status = "206 Partial Content";
-                contentRange = "bytes " + from + "-" + to + "/" + size;
-            }
-            long len = to - from + 1;
-            head(out, status, len, type, contentRange);
-            if ("HEAD".equals(method)) {
-                return;
-            }
-            try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(f.toFile(), "r")) {
-                file.seek(from);
-                byte[] buf = new byte[64 << 10];
-                for (long left = len; left > 0; ) {
-                    int n = file.read(buf, 0, (int) Math.min(buf.length, left));
-                    if (n < 0) {
-                        throw new IOException("file shrank");
-                    }
-                    out.write(buf, 0, n);
-                    left -= n;
-                }
-            }
-        }
-
-        private static void head(OutputStream out, String status, long length, String type, String contentRange)
-                throws IOException {
-            StringBuilder b = new StringBuilder("HTTP/1.1 ").append(status).append("\r\n")
-                    .append("Content-Length: ").append(length).append("\r\nAccept-Ranges: bytes\r\n");
-            if (type != null) {
-                b.append("Content-Type: ").append(type).append("\r\n");
-            }
-            if (contentRange != null) {
-                b.append("Content-Range: ").append(contentRange).append("\r\n");
-            }
-            out.write(b.append("\r\n").toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-        }
-
-        @Override
-        public void close() {
-            try {
-                socket.close();
-            } catch (IOException ignored) {
-                // closing anyway
-            }
-            for (java.net.Socket c : open) {
-                try {
-                    c.close();
-                } catch (IOException ignored) {
-                    // closing anyway
-                }
-            }
-        }
     }
 }

@@ -33,6 +33,7 @@ import org.chubur.mineTV.media.player.AvSyncStats;
 import org.chubur.mineTV.media.player.MediaPlayer;
 import org.chubur.mineTV.media.player.SmoothedClock;
 import org.chubur.mineTV.media.player.VideoFrame;
+import org.chubur.mineTV.media.resolve.AdaptiveQuality;
 import org.chubur.mineTV.media.resolve.Http;
 import org.chubur.mineTV.media.resolve.LiveLatency;
 import org.chubur.mineTV.media.resolve.PlaybackPlan;
@@ -212,6 +213,8 @@ public final class ScreenPlayers {
         final PlaybackPlan plan;
         final String quality;
         final String audioTrack;
+        /** the adaptive "auto" step this candidate makes, null for a switch the player asked for */
+        AdaptiveQuality.@Nullable Change adaptive;
         final long startedNanos = System.nanoTime();
         final DriftController drift = new DriftController();
         int inSync;
@@ -234,6 +237,8 @@ public final class ScreenPlayers {
     private volatile double serverOffsetMs;
     /** live latency chosen per stream URL, kept across reopens ({@link LiveLatency#sticky}) */
     private final Map<String, Long> chosenLiveLatency = new HashMap<>();
+    /** adaptive "auto" quality per screen; it outlives one item, a slow connection stays slow */
+    private final Map<UUID, AdaptiveQuality> adaptive = new HashMap<>();
     private Consumer<C2SPacket> reporter = p -> { };
     private Consumer<String> notifier = key -> { };
     private boolean warnedUnavailable;
@@ -335,6 +340,7 @@ public final class ScreenPlayers {
             }
             mp.setVideoEnabled(t.videoActive()); // MOD_PROMPT §6: audio only out of view / over the limit
             p.bufferingSinceNanos = mp.buffering() ? (p.bufferingSinceNanos == 0 ? now : p.bufferingSinceNanos) : 0;
+            tickAdaptive(p, t, mp, now);
             double dist = Math.sqrt(t.geometry().distanceSq(listener.x, listener.y, listener.z));
             float falloff = t.audioMode() == AudioMode.SPATIAL ? AudioFalloff.spatial(dist, t.radius())
                     : AudioFalloff.normal(dist, t.radius());
@@ -502,6 +508,48 @@ public final class ScreenPlayers {
         return Integer.getInteger("minetv.maxDecodeHeight", MineTvSettings.config().maxDecodeResolution);
     }
 
+    /**
+     * @return the highest quality a plan may pick: the decode cap, and for "auto" also the adaptive limit
+     */
+    private int planHeight(UUID screenId, String quality) {
+        AdaptiveQuality q = adaptive.get(screenId);
+        int limit = q == null || !"auto".equals(quality) ? AdaptiveQuality.NO_LIMIT : q.limit();
+        return Math.min(maxDecodeHeight(), limit);
+    }
+
+    /**
+     * Adaptive "auto" quality: stalls while playing move the screen one quality step down, steady playback one
+     * step up again ({@link AdaptiveQuality}); the step is a normal seamless switch.
+     */
+    private void tickAdaptive(Playback p, PlaybackTarget t, MediaPlayer mp, long now) {
+        if (!"auto".equals(p.quality) || p.media == null || p.plan == null || p.plan.variant() == null
+                || p.candidate != null || t.gamePaused()) {
+            return;
+        }
+        List<Integer> steps = PlaybackPlan.qualitySteps(p.media.variants(), maxDecodeHeight());
+        if (steps.isEmpty()) {
+            return;
+        }
+        boolean stalled = mp.state() == MediaPlayer.State.PLAYING && !mp.seeking() && mp.buffering();
+        AdaptiveQuality q = adaptive.computeIfAbsent(t.screenId(), k -> new AdaptiveQuality());
+        AdaptiveQuality.Change c = q.update(stalled, p.plan.variant().quality(), steps, now);
+        if (c == null) {
+            return;
+        }
+        LOG.info("Screen '{}': adaptive quality {}p -> {}p ({})", t.name(), c.fromHeight(), c.toHeight(), c.reason());
+        switchPlan(p, t, p.quality, p.audioTrack);
+        if (p.candidate != null) {
+            p.candidate.adaptive = c;
+        }
+    }
+
+    /** @return ", adaptive ≤ 480p" for the debug overlay while the adaptive limit holds "auto" down, else "" */
+    private String adaptiveNote(UUID screenId, String quality) {
+        AdaptiveQuality q = adaptive.get(screenId);
+        return q == null || !"auto".equals(quality) || q.limit() == AdaptiveQuality.NO_LIMIT ? ""
+                : ", adaptive <= " + q.limit() + "p";
+    }
+
     /** Player options with the decode cap of the client config. */
     private static MediaPlayer.Options options(long startUs, boolean follow, double speed) {
         MediaPlayer.Options d = MediaPlayer.Options.defaults(startUs, follow, speed);
@@ -556,7 +604,7 @@ public final class ScreenPlayers {
         }
         p.quality = MineTvSettings.quality(t.screenId());
         p.audioTrack = MineTvSettings.audioTrack(t.screenId());
-        PlaybackPlan plan = PlaybackPlan.choose(m, p.quality, p.audioTrack, maxDecodeHeight());
+        PlaybackPlan plan = PlaybackPlan.choose(m, p.quality, p.audioTrack, planHeight(t.screenId(), p.quality));
         if (plan == null && PlaybackPlan.undecodable(m)) {
             p.errorKey = ResolveException.UNSUPPORTED_CODEC;
             p.errorDetail = "no decoder for " + m.variants().stream().map(v -> v.codec()).distinct().toList();
@@ -844,7 +892,7 @@ public final class ScreenPlayers {
      * same only the labels change; otherwise a {@link Candidate} starts (a failed player is reopened instead).
      */
     private void switchPlan(Playback p, PlaybackTarget t, String quality, String audio) {
-        PlaybackPlan next = PlaybackPlan.choose(p.media, quality, audio, maxDecodeHeight());
+        PlaybackPlan next = PlaybackPlan.choose(p.media, quality, audio, planHeight(t.screenId(), quality));
         PlaybackPlan current = p.plan;
         if (next == null || current == null) {
             return;
@@ -901,7 +949,12 @@ public final class ScreenPlayers {
         if (mp.state() == MediaPlayer.State.FAILED || mp.state() == MediaPlayer.State.ENDED
                 || now - c.startedNanos > CANDIDATE_TIMEOUT_NANOS) {
             dropCandidate(p, mp.state() == MediaPlayer.State.FAILED ? String.valueOf(mp.error()) : "not in sync in time");
-            notifier.accept("minetv.switch.failed");
+            AdaptiveQuality q = adaptive.get(t.screenId());
+            if (c.adaptive != null && q != null) {
+                q.switchFailed(c.adaptive, now); // nobody asked for it: no message, and no new try for a while
+            } else {
+                notifier.accept("minetv.switch.failed");
+            }
             return;
         }
         mp.setGain(0f);
@@ -1552,7 +1605,8 @@ public final class ScreenPlayers {
         ResolvedMedia m = p.media;
         String variant = plan == null || plan.variant() == null ? "audio only"
                 : m != null && m.variants().size() == 1 && plan.variant().height() == 0 ? "direct (single quality)"
-                : plan.variant().label() + " of " + (m == null ? 0 : m.variants().size()) + " (" + p.quality + ")";
+                : plan.variant().label() + " of " + (m == null ? 0 : m.variants().size()) + " (" + p.quality
+                + adaptiveNote(p.opened.screenId(), p.quality) + ")";
         String audio = plan == null || plan.audio() == null ? "muxed"
                 : plan.audio().name() + " [" + plan.audio().language() + "] separate";
         out.add(String.format(Locale.ROOT, "source %s, %s | video %s %dx%d | audio %s %s | %s%s",
@@ -1694,6 +1748,7 @@ public final class ScreenPlayers {
         playbacks.clear();
         latest.clear();
         localStates.clear();
+        adaptive.clear(); // a new server, maybe a new connection
         warnedUnavailable = false;
     }
 }

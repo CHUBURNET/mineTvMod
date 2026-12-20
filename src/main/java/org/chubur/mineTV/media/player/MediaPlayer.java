@@ -936,6 +936,13 @@ public final class MediaPlayer implements AutoCloseable {
         private long lastSequence = Long.MIN_VALUE;
         private StreamInfo video;
         private StreamInfo audio;
+        /**
+         * The context open on this input's thread right now, or null. A live seek closes it and opens a new one
+         * inside {@link #loop}; whatever leaves the loop (a normal return, or an exception such as the interrupt
+         * of a closing player during a sleep), {@link #main} closes exactly this one, once. Only the demux thread
+         * reads or writes it.
+         */
+        private Opened current;
 
         Input(String inputUrl, boolean wantVideo, boolean wantAudio, boolean primary) {
             this.inputUrl = inputUrl;
@@ -972,10 +979,11 @@ public final class MediaPlayer implements AutoCloseable {
 
         private void main() {
             boolean ownsDecoders = false;
-            Opened opened = null;
+            Opened opened;
             try {
                 long openStart = System.nanoTime();
                 opened = openRetrying(request.targetUs());
+                current = opened;
                 if (opened == null) {
                     return;
                 }
@@ -1018,7 +1026,7 @@ public final class MediaPlayer implements AutoCloseable {
                     return;
                 }
                 ownsDecoders = true;
-                opened = loop(opened, base);
+                loop(opened, base);
             } catch (InterruptedException e) {
                 // closing
             } catch (Throwable t) {
@@ -1029,7 +1037,9 @@ public final class MediaPlayer implements AutoCloseable {
             } finally {
                 baseUs.complete(0L); // never leave the other input waiting
                 shutdown(ownsDecoders); // decoders first: packets in flight may still refer to the context
-                closeOpened(opened);
+                Opened last = current;
+                current = null;
+                closeOpened(last);
             }
         }
 
@@ -1066,8 +1076,9 @@ public final class MediaPlayer implements AutoCloseable {
 
         private int applied;
 
-        /** The demux loop; returns the context that is open at the end (live seeks reopen it). */
-        private Opened loop(Opened opened, long base) throws InterruptedException {
+        /** The demux loop; a live seek reopens the input and keeps {@link #current} up to date. */
+        private void loop(Opened first, long base) throws InterruptedException {
+            Opened opened = first;
             PacketQueue.Gate gate = new PacketQueue.Gate(QUEUE_TARGET_US, QUEUE_MAX_BYTES);
             PacketQueue<MemorySegment> vq = video != null ? videoPackets : null;
             PacketQueue<MemorySegment> aq = audio != null ? audioPackets : null;
@@ -1078,10 +1089,12 @@ public final class MediaPlayer implements AutoCloseable {
                 if (seek != null) {
                     applyGeneration(seek);
                     if (source.live()) {
+                        current = null; // closed now: nothing may close it again if the reopen throws
                         closeOpened(opened);
                         opened = openRetrying(seek.targetUs());
+                        current = opened;
                         if (opened == null || !rediscover(opened)) {
-                            return opened;
+                            return;
                         }
                         gateStartNanos = System.nanoTime();
                     } else {
@@ -1110,7 +1123,7 @@ public final class MediaPlayer implements AutoCloseable {
                         // the resolved URL expired or was revoked: report it, the owner re-resolves
                         recordHttpStatus(h.lastStatus());
                         fail("HTTP " + h.lastStatus() + " while reading");
-                        return opened;
+                        return;
                     }
                     LiveHlsFeed f = feed;
                     if (f != null && f.failure() != null) {
@@ -1156,7 +1169,6 @@ public final class MediaPlayer implements AutoCloseable {
                 int size = Ffmpeg.i32(pkt, FfmpegLayouts.PKT_SIZE);
                 (si == video ? videoPackets : audioPackets).put(pkt, ptsUs, durUs, size);
             }
-            return opened;
         }
 
         private static final long DROP = Long.MIN_VALUE + 1;
@@ -1445,6 +1457,14 @@ public final class MediaPlayer implements AutoCloseable {
             if (o == null) {
                 return;
             }
+            if (o.closed) {
+                SECOND_CLOSES.incrementAndGet();
+                // never free a context twice: FFmpeg would read freed memory (the beta.5 crash)
+                LOG.error("Input {} was already closed; not closing it again", Http.shorten(inputUrl),
+                        new IllegalStateException("second close"));
+                return;
+            }
+            o.closed = true;
             ff.closeInput(o.ctx);
             ff.ioFree(o.io);
             if (o.http != null) {
@@ -1497,6 +1517,7 @@ public final class MediaPlayer implements AutoCloseable {
             final FfmpegHttpIo.Session http;
             int videoIndex;
             int audioIndex;
+            boolean closed;
             StreamInfo videoIn;
             StreamInfo audioIn;
 
@@ -1515,6 +1536,15 @@ public final class MediaPlayer implements AutoCloseable {
                 return s != null ? s : si;
             }
         }
+    }
+
+    /** Inputs whose context something tried to close a second time (refused); 0 unless there is a bug. */
+    private static final java.util.concurrent.atomic.AtomicInteger SECOND_CLOSES =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    /** @return how many second closes of a format context were refused in this process (for tests) */
+    public static int secondCloses() {
+        return SECOND_CLOSES.get();
     }
 
     private static final int LIVE_IO_BUFFER = 64 * 1024;

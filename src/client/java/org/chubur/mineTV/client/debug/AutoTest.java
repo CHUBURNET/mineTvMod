@@ -42,6 +42,10 @@ import org.slf4j.LoggerFactory;
  * <p>With {@code -Dminetv.autotest.protect=true} (server mode) the screen protection is checked 3 s after the
  * screen was created: an enderman's take-block sequence on a screen block and, as a control, on a plain block
  * next to it, then an explosion right behind the wall. Results are logged as {@code Auto-test protection}.
+ *
+ * <p>With {@code -Dminetv.autotest.replace=<seconds>} (server mode) {@code /mtv url} replaces the queue every that
+ * many seconds, alternating between the auto-test URL and {@code minetv.autotest.replaceUrl} (default: the same
+ * URL): the playing item is removed while it plays, again and again (beta.6 crash, scenario 3).
  */
 public final class AutoTest {
 
@@ -60,6 +64,9 @@ public final class AutoTest {
     private final @Nullable String menuPlaylist = System.getProperty("minetv.autotest.menu");
     private int tourStep = -1;
     private final boolean protect = Boolean.getBoolean("minetv.autotest.protect");
+    private final int replaceEvery = Integer.getInteger("minetv.autotest.replace", 0);
+    private final String replaceUrl = System.getProperty("minetv.autotest.replaceUrl", "");
+    private int replaces;
     private boolean protectDone;
     private double tourAt;
 
@@ -116,6 +123,13 @@ public final class AutoTest {
         if (viaServer && protect && !protectDone && elapsed >= 3) {
             protectDone = true;
             checkProtection(mc);
+        }
+        if (viaServer && replaceEvery > 0 && elapsed >= (replaces + 1) * (double) replaceEvery
+                && elapsed < seconds - 2) {
+            replaces++;
+            String next = (replaces & 1) == 1 && !replaceUrl.isBlank() ? replaceUrl : url;
+            runOnServer(mc, "mtv url " + next + " --screen autotest");
+            LOG.info("Auto-test replace #{}: {}", replaces, next);
         }
         if (tourStep >= 0 && elapsed >= tourAt) {
             menuTour(mc, elapsed);
@@ -433,6 +447,21 @@ public final class AutoTest {
                 LOG.info("Auto-test protection: OK");
             } else {
                 LOG.error("Auto-test protection: FAILED (enderman {}, explosion {}/{})", endermanOk, count, total);
+            }
+        });
+    }
+
+    /** Runs a command as the player on the integrated server. */
+    private static void runOnServer(Minecraft mc, String command) {
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+        UUID player = mc.player.getUUID();
+        if (server == null) {
+            return;
+        }
+        server.execute(() -> {
+            net.minecraft.server.level.ServerPlayer sp = server.getPlayerList().getPlayer(player);
+            if (sp != null) {
+                server.getCommands().performPrefixedCommand(sp.createCommandSourceStack(), command);
             }
         });
     }
