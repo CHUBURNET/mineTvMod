@@ -11,6 +11,14 @@ their protocol versions are equal; each entry names the protocol and the oldest 
 
 ## [Unreleased]
 
+### Changed
+
+- Server language files in `config/minetv/lang/` no longer freeze the texts. At start-up (and on `/mtv reload`)
+  each copy gets the keys it is missing, and every line nobody edited is updated to the mod's new text; lines an
+  administrator changed are left as they are. The log says once how many keys were added or updated. The mod keeps
+  the texts each copy was last updated from in `config/minetv/lang/.bundled/` (do not edit them). The beta.7 advice
+  to delete a copy for the new `/mtv help` is no longer needed.
+
 ## [1.0.0-beta.7] - 2026-12-21
 
 Protocol v2 (unchanged). Compatible with the MineTV plugin **1.0.0-beta.2 or newer**. Minecraft **26.2.x** only.

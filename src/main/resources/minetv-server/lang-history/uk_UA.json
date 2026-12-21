@@ -1,0 +1,390 @@
+{
+ "cmd.audio": [
+  "<prefix> <green>Режим звуку: <white><value></white>."
+ ],
+ "cmd.autoplay-off": [
+  "<prefix> <green>Автовідтворення вимкнено."
+ ],
+ "cmd.autoplay-on": [
+  "<prefix> <green>Автовідтворення увімкнено."
+ ],
+ "cmd.client-setting": [
+  "<prefix> <green>Особисте налаштування <white><setting></white> = <white><value></white>."
+ ],
+ "cmd.created": [
+  "<prefix> <green>Екран <white><name></white> (<width>×<height>, напрямок <facing>) створено!"
+ ],
+ "cmd.delete-confirm": [
+  "<prefix> <yellow>Видалити екран <white><name></white>? Введіть <click:run_command:'/minetv confirm'><white><u>/mtv confirm</u></white></click> протягом <seconds> с."
+ ],
+ "cmd.deleted": [
+  "<prefix> <yellow>Екран <white><name></white> видалено."
+ ],
+ "cmd.fit": [
+  "<prefix> <green>Масштаб: <white><value></white>."
+ ],
+ "cmd.flipped": [
+  "<prefix> <green>Бік зображення: <white><facing></white>."
+ ],
+ "cmd.help": [
+  "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>команди (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>- отримати жезл; ЛКМ/ПКМ = точка 1/2</gray>\n<white>/mtv create [name]</white> <gray>- створити екран з виділення</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- видалити екран</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- список і деталі</gray>\n<white>/mtv url <link></white> <gray>- замінити чергу і відтворити</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- черга</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- налаштування екрана</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- керування екраном</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- особисті налаштування (потрібен мод)</gray>\n<gray>Без <white>--screen <id|name></white> береться екран, на який ви дивитесь.</gray>",
+  "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>команди (/mtv = /minetv)</gray>\n<white>/mtv wand [clear]</white> <gray>- отримати жезл; ЛКМ/ПКМ = точка 1/2</gray>\n<white>/mtv create [name]</white> <gray>- створити екран з виділення</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- видалити екран</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- список і деталі</gray>\n<white>/mtv url <link></white> <gray>- замінити чергу і відтворити</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- черга</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- налаштування екрана</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- керування екраном</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- особисті налаштування (потрібен мод)</gray>\n<gray>Без <white>--screen <id|name></white> береться екран, на який ви дивитесь.</gray>"
+ ],
+ "cmd.info": [
+  "<prefix> <aqua><bold><name></bold></aqua> <dark_gray><id></dark_gray>\n<gray>Власник: <white><owner></white>  Світ: <white><world></white>\n<gray>Блоки: <white><x1> <y1> <z1></white> → <white><x2> <y2> <z2></white> (<white><width>×<height></white>, напрямок <white><facing></white>)\n<gray>Режим: <white><mode></white>  Повтор: <white><loop></white>  Перемішування: <white><shuffle></white>  Автовідтворення: <white><autoplay></white>\n<gray>Звук: <white><audio></white>, радіус <white><radius></white>  Масштаб: <white><fit></white>  Поворот: <white><rotation>°</white>  Заблоковано: <white><locked></white> (довірених: <trusted>)\n<gray>Черга: <white><queue></white>  Стан: <white><state></white> ×<speed>\n<gray>Зараз: <white><current></white> <dark_gray>[<position>]</dark_gray>"
+ ],
+ "cmd.invalid-choice": [
+  "<prefix> <red>Неправильне значення <white><value></white>. Варіанти: <choices>."
+ ],
+ "cmd.invalid-setting": [
+  "<prefix> <red>Неправильне значення налаштування."
+ ],
+ "cmd.invalid-time": [
+  "<prefix> <red>Неправильний час <white><value></white>. Приклади: 90, 1:30, 1:02:03, +10, -10."
+ ],
+ "cmd.jumped": [
+  "<prefix> <green>Перехід до елемента #<index>."
+ ],
+ "cmd.list-empty": [
+  "<prefix> <gray>У <white><player></white> немає екранів."
+ ],
+ "cmd.list-entry": [
+  " <dark_gray>•</dark_gray> <aqua><name></aqua> <gray>- <owner>, <world> <x> <y> <z> [<state>]"
+ ],
+ "cmd.list-header": [
+  "<prefix> <gray>Екрани <white><player></white> (<count>):"
+ ],
+ "cmd.list-hover": [
+  "<gray>Натисніть для деталей"
+ ],
+ "cmd.local-applied": [
+  "<prefix> <green>Застосовано лише для вас (режим LOCAL)."
+ ],
+ "cmd.locked": [
+  "<prefix> <green>Екран заблоковано."
+ ],
+ "cmd.loop": [
+  "<prefix> <green>Повтор: <white><value></white>."
+ ],
+ "cmd.missing-argument": [
+  "<prefix> <red>Бракує аргументу."
+ ],
+ "cmd.mod-required": [
+  "<prefix> <red>Ця команда потребує мода MineTV."
+ ],
+ "cmd.mode": [
+  "<prefix> <green>Режим: <white><value></white>."
+ ],
+ "cmd.multiple-videos": [
+  "<prefix> <red>Посилання веде на кілька відео. Командам потрібне посилання на одне відео."
+ ],
+ "cmd.next": [
+  "<prefix> <green>Наступний елемент."
+ ],
+ "cmd.not-looking": [
+  "<prefix> <red>Подивіться на екран (до 64 блоків) або використайте <white>--screen</white>."
+ ],
+ "cmd.nothing-to-confirm": [
+  "<prefix> <red>Нічого підтверджувати (або час минув)."
+ ],
+ "cmd.paused": [
+  "<prefix> <green>Пауза."
+ ],
+ "cmd.played": [
+  "<prefix> <green>Відтворення."
+ ],
+ "cmd.players-only": [
+  "<prefix> <red>Цю команду можуть використовувати лише гравці."
+ ],
+ "cmd.playlist-via-mod": [
+  "<prefix> <red>Плейлисти імпортуються через меню мода (Shift+ПКМ по екрану)."
+ ],
+ "cmd.prev": [
+  "<prefix> <green>Поточний елемент запущено спочатку."
+ ],
+ "cmd.queue-added": [
+  "<prefix> <green>Додано до черги <white><name></white>."
+ ],
+ "cmd.queue-cleared": [
+  "<prefix> <green>Чергу очищено."
+ ],
+ "cmd.queue-empty": [
+  "<prefix> <gray>Черга <white><name></white> порожня."
+ ],
+ "cmd.queue-entry": [
+  " <gray><index>.</gray> <white><title></white> <dark_gray>[<duration>, <source>]"
+ ],
+ "cmd.queue-entry-current": [
+  " <green>▶ <index>.</green> <white><title></white> <dark_gray>[<duration>, <source>]"
+ ],
+ "cmd.queue-header": [
+  "<prefix> <gray>Черга <white><name></white> (<count>), натисніть для переходу:"
+ ],
+ "cmd.queue-moved": [
+  "<prefix> <green>Елемент #<from> переміщено на позицію <to>."
+ ],
+ "cmd.queue-removed": [
+  "<prefix> <green>Елемент #<index> видалено."
+ ],
+ "cmd.radius": [
+  "<prefix> <green>Радіус звуку: <white><value></white> (максимум <max>)."
+ ],
+ "cmd.reloaded": [
+  "<prefix> <green>Конфігурацію і мову перезавантажено."
+ ],
+ "cmd.renamed": [
+  "<prefix> <green>Екран перейменовано на <white><name></white>."
+ ],
+ "cmd.rotated": [
+  "<prefix> <green>Зображення <white><name></white> повернуто на <white><degrees>°</white>."
+ ],
+ "cmd.screen-not-found": [
+  "<prefix> <red>Екран <white><screen></white> не знайдено."
+ ],
+ "cmd.seeked": [
+  "<prefix> <green>Перемотано на <white><time></white>."
+ ],
+ "cmd.shuffle-off": [
+  "<prefix> <green>Перемішування вимкнено."
+ ],
+ "cmd.shuffle-on": [
+  "<prefix> <green>Перемішування увімкнено."
+ ],
+ "cmd.specify-screen": [
+  "<prefix> <red>Вкажіть екран: <white>--screen <id|name></white>."
+ ],
+ "cmd.speed": [
+  "<prefix> <green>Швидкість: <white>×<speed></white>."
+ ],
+ "cmd.trusted": [
+  "<prefix> <green><white><player></white> тепер може керувати <white><name></white>."
+ ],
+ "cmd.unknown-player": [
+  "<prefix> <red>Гравця <white><player></white> не знайдено."
+ ],
+ "cmd.unlocked": [
+  "<prefix> <green>Екран розблоковано."
+ ],
+ "cmd.untrusted": [
+  "<prefix> <green><white><player></white> більше не довірений на <white><name></white>."
+ ],
+ "cmd.url-set": [
+  "<prefix> <green>Чергу <white><name></white> замінено, відтворення почалося."
+ ],
+ "cmd.wand-given": [
+  "<prefix> <green>Жезл видано. ЛКМ: точка 1, ПКМ: точка 2."
+ ],
+ "join.download-link": [
+  "<click:open_url:'<url>'><hover:show_text:'<gray><url>'><aqua><u>Завантажити мод</u></aqua></hover></click>"
+ ],
+ "join.no-mod": [
+  "<prefix> <yellow>На цьому сервері є відеоекрани MineTV. Встановіть мод MineTV, щоб їх дивитися.</yellow> <download_link>"
+ ],
+ "join.outdated": [
+  "<prefix> <red>Ваш мод MineTV несумісний (протокол клієнта <client>, сервера <server>). Оновіть його.</red> <download_link>"
+ ],
+ "playback.reasons.age_restricted": [
+  "Відео має вікове обмеження (18+) і не відтворюється без входу в акаунт"
+ ],
+ "playback.reasons.bot_check": [
+  "Сайт попросив підтвердити, що ви не бот; спробуйте пізніше"
+ ],
+ "playback.reasons.members_only": [
+  "Це відео лише для учасників каналу"
+ ],
+ "playback.reasons.not_live": [
+  "Цей канал зараз не в ефірі"
+ ],
+ "playback.reasons.nothing_playable": [
+  "Не знайдено потоку, який можна відтворити"
+ ],
+ "playback.reasons.private": [
+  "Це приватне відео"
+ ],
+ "playback.reasons.region_blocked": [
+  "Це відео недоступне у вашій країні"
+ ],
+ "playback.reasons.resolve_failed": [
+  "Не вдалося завантажити це відео"
+ ],
+ "playback.reasons.subscribers_only": [
+  "Цей ефір лише для підписників каналу"
+ ],
+ "playback.reasons.unavailable": [
+  "Це відео недоступне"
+ ],
+ "playback.reasons.unknown": [
+  "Помилка відтворення"
+ ],
+ "playback.reasons.unsupported_codec": [
+  "Потік використовує відеокодек, який MineTV не може декодувати"
+ ],
+ "playback.skipped": [
+  "<prefix> <yellow>„<white><title></white>“ пропущено: <reason>"
+ ],
+ "playback.stopped": [
+  "<prefix> <yellow>„<white><title></white>“ не вдалося відтворити: <reason>"
+ ],
+ "prefix": [
+  "<dark_gray>[<gradient:#00e5ff:#7c4dff>MineTV</gradient>]</dark_gray>"
+ ],
+ "protect.deleted": [
+  "<prefix> <yellow>Екран <white><name></white> видалено."
+ ],
+ "protect.deleted-by": [
+  "<prefix> <yellow>Ваш екран <white><name></white> видалив <white><player></white>."
+ ],
+ "protect.denied": [
+  "<red>Цей блок є частиною екрана MineTV і захищений."
+ ],
+ "reasons.denied.broadcast": [
+  "<prefix> <red>Пауза, перемотування і швидкість недоступні в режимі BROADCAST."
+ ],
+ "reasons.denied.invalid_index": [
+  "<prefix> <red>Немає елемента з таким номером."
+ ],
+ "reasons.denied.invalid_name": [
+  "<prefix> <red>Неправильна назва (1-64 символи)."
+ ],
+ "reasons.denied.invalid_url": [
+  "<prefix> <red>Неправильне посилання: потрібна адреса http(s) до 2048 символів."
+ ],
+ "reasons.denied.invalid_value": [
+  "<prefix> <red>Значення поза діапазоном."
+ ],
+ "reasons.denied.live": [
+  "<prefix> <red>Пауза, перемотування і швидкість недоступні для прямих трансляцій."
+ ],
+ "reasons.denied.local_mode": [
+  "<prefix> <red>Екран у режимі LOCAL: кожен керує своїм відтворенням у меню мода."
+ ],
+ "reasons.denied.locked": [
+  "<prefix> <red>Власник заблокував цей екран."
+ ],
+ "reasons.denied.name_taken": [
+  "<prefix> <red>Екран з такою назвою вже існує."
+ ],
+ "reasons.denied.no_permission": [
+  "<prefix> <red>Недостатньо прав."
+ ],
+ "reasons.denied.not_ready": [
+  "<prefix> <red>MineTV ще завантажується, спробуйте за кілька секунд."
+ ],
+ "reasons.denied.nothing_playing": [
+  "<prefix> <red>Нічого не відтворюється."
+ ],
+ "reasons.denied.queue_empty": [
+  "<prefix> <red>Черга порожня."
+ ],
+ "reasons.denied.queue_full": [
+  "<prefix> <red>Черга заповнена (максимум <max>)."
+ ],
+ "reasons.denied.rate_limited": [
+  "<prefix> <red>Забагато дій, повільніше."
+ ],
+ "reasons.denied.source_not_allowed": [
+  "<prefix> <red>Вам не можна додавати посилання з цього джерела."
+ ],
+ "reasons.denied.too_far": [
+  "<prefix> <red>Ви надто далеко від екрана."
+ ],
+ "reasons.denied.unknown_item": [
+  "<prefix> <red>Цього елемента вже немає в черзі."
+ ],
+ "reasons.denied.unknown_screen": [
+  "<prefix> <red>Екран не знайдено."
+ ],
+ "reasons.selection.different_worlds": [
+  "<prefix> <red>Точки в різних світах."
+ ],
+ "reasons.selection.incomplete": [
+  "<prefix> <red>Спершу виділіть дві точки жезлом (<white>/mtv wand</white>)."
+ ],
+ "reasons.selection.limit_reached": [
+  "<prefix> <red>Досягнуто ліміту екранів (<limit>)."
+ ],
+ "reasons.selection.not_flat": [
+  "<prefix> <red>Екран має бути завтовшки рівно один блок."
+ ],
+ "reasons.selection.not_loaded": [
+  "<prefix> <red>Область екрана не завантажена - підійдіть ближче."
+ ],
+ "reasons.selection.overlap": [
+  "<prefix> <red>Виділення перетинає інший екран."
+ ],
+ "reasons.selection.too_large": [
+  "<prefix> <red>Екран завеликий (максимум <max_width>×<max_height>)."
+ ],
+ "reasons.selection.wrong_block": [
+  "<prefix> <red>Блок <white><x>, <y>, <z></white> (<block>) не є матеріалом екрана."
+ ],
+ "reasons.unknown": [
+  "<prefix> <red>Дію відхилено."
+ ],
+ "selection.cleared": [
+  "<prefix> <gray>Виділення скинуто."
+ ],
+ "selection.pos1": [
+  "<prefix> <gray>Точка 1: <white><x>, <y>, <z>"
+ ],
+ "selection.pos2": [
+  "<prefix> <gray>Точка 2: <white><x>, <y>, <z>"
+ ],
+ "selection.ready": [
+  "<green>Виділення <white><width>×<height></white> готове - введіть <white>/mtv create [name]"
+ ],
+ "values.disabled": [
+  "вимк."
+ ],
+ "values.enabled": [
+  "увімк."
+ ],
+ "values.facing.down": [
+  "вниз"
+ ],
+ "values.facing.east": [
+  "схід"
+ ],
+ "values.facing.north": [
+  "північ"
+ ],
+ "values.facing.south": [
+  "південь"
+ ],
+ "values.facing.up": [
+  "вгору"
+ ],
+ "values.facing.west": [
+  "захід"
+ ],
+ "values.live": [
+  "ефір"
+ ],
+ "values.state.error": [
+  "помилка"
+ ],
+ "values.state.idle": [
+  "простоює"
+ ],
+ "values.state.paused": [
+  "пауза"
+ ],
+ "values.state.playing": [
+  "грає"
+ ],
+ "values.state.waiting_next": [
+  "чекає наступне відео"
+ ],
+ "wand.lore1": [
+  "<gray>ЛКМ по блоку: точка 1"
+ ],
+ "wand.lore2": [
+  "<gray>ПКМ по блоку: точка 2, потім <white>/mtv create"
+ ],
+ "wand.lore3": [
+  "<gray>Shift+ПКМ у повітря — скинути"
+ ],
+ "wand.name": [
+  "<gradient:#00e5ff:#7c4dff><bold>Жезл MineTV</bold></gradient>"
+ ]
+}

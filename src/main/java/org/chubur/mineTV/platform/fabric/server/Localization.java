@@ -39,6 +39,7 @@ public final class Localization {
      */
     public static Localization load(Path dir, String configured, Logger logger) {
         Messages.copyBundled(dir, logger);
+        LanguageFiles.sync(dir, logger);
         Map<String, Messages> languages = new TreeMap<>();
         try (Stream<Path> files = Files.list(dir)) {
             for (Path file : files.filter(f -> f.getFileName().toString().endsWith(".json")).toList()) {

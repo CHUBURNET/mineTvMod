@@ -1,0 +1,390 @@
+{
+ "cmd.audio": [
+  "<prefix> <green>音声モード：<white><value></white>。"
+ ],
+ "cmd.autoplay-off": [
+  "<prefix> <green>自動再生 オフ。"
+ ],
+ "cmd.autoplay-on": [
+  "<prefix> <green>自動再生 オン。"
+ ],
+ "cmd.client-setting": [
+  "<prefix> <green>個人設定 <white><setting></white> = <white><value></white>。"
+ ],
+ "cmd.created": [
+  "<prefix> <green>スクリーン <white><name></white>（<width>×<height>、向き <facing>）を作成しました！"
+ ],
+ "cmd.delete-confirm": [
+  "<prefix> <yellow>スクリーン <white><name></white> を削除しますか？ <seconds> 秒以内に <click:run_command:'/minetv confirm'><white><u>/mtv confirm</u></white></click> を入力してください。"
+ ],
+ "cmd.deleted": [
+  "<prefix> <yellow>スクリーン <white><name></white> を削除しました。"
+ ],
+ "cmd.fit": [
+  "<prefix> <green>フィット：<white><value></white>。"
+ ],
+ "cmd.flipped": [
+  "<prefix> <green>映像の面：<white><facing></white>。"
+ ],
+ "cmd.help": [
+  "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>コマンド（/mtv = /minetv）</gray>\n<white>/mtv wand</white> <gray>- ワンドを入手；左/右クリック = ポイント 1/2</gray>\n<white>/mtv create [name]</white> <gray>- 選択範囲からスクリーンを作成</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- スクリーンを削除</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- 一覧と詳細</gray>\n<white>/mtv url <link></white> <gray>- キューを置き換えて再生</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- キュー</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- スクリーン設定</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- スクリーン管理</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- 個人設定（MOD が必要）</gray>\n<gray><white>--screen <id|name></white> がない場合は、見ているスクリーンが対象です。</gray>",
+  "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>コマンド（/mtv = /minetv）</gray>\n<white>/mtv wand [clear]</white> <gray>- ワンドを入手；左/右クリック = ポイント 1/2</gray>\n<white>/mtv create [name]</white> <gray>- 選択範囲からスクリーンを作成</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- スクリーンを削除</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- 一覧と詳細</gray>\n<white>/mtv url <link></white> <gray>- キューを置き換えて再生</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- キュー</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- スクリーン設定</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- スクリーン管理</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- 個人設定（MOD が必要）</gray>\n<gray><white>--screen <id|name></white> がない場合は、見ているスクリーンが対象です。</gray>"
+ ],
+ "cmd.info": [
+  "<prefix> <aqua><bold><name></bold></aqua> <dark_gray><id></dark_gray>\n<gray>所有者：<white><owner></white>  ワールド：<white><world></white>\n<gray>ブロック：<white><x1> <y1> <z1></white> → <white><x2> <y2> <z2></white>（<white><width>×<height></white>、向き <white><facing></white>）\n<gray>モード：<white><mode></white>  リピート：<white><loop></white>  シャッフル：<white><shuffle></white>  自動再生：<white><autoplay></white>\n<gray>音声：<white><audio></white>、半径 <white><radius></white>  表示：<white><fit></white>  回転：<white><rotation>°</white>  ロック：<white><locked></white>（信頼：<trusted>）\n<gray>キュー：<white><queue></white>  状態：<white><state></white> ×<speed>\n<gray>現在：<white><current></white> <dark_gray>[<position>]</dark_gray>"
+ ],
+ "cmd.invalid-choice": [
+  "<prefix> <red>無効な値 <white><value></white>。選択肢：<choices>。"
+ ],
+ "cmd.invalid-setting": [
+  "<prefix> <red>設定値が無効です。"
+ ],
+ "cmd.invalid-time": [
+  "<prefix> <red>無効な時間 <white><value></white>。例：90, 1:30, 1:02:03, +10, -10。"
+ ],
+ "cmd.jumped": [
+  "<prefix> <green>項目 #<index> に移動しました。"
+ ],
+ "cmd.list-empty": [
+  "<prefix> <gray><white><player></white> はスクリーンを持っていません。"
+ ],
+ "cmd.list-entry": [
+  " <dark_gray>•</dark_gray> <aqua><name></aqua> <gray>- <owner>, <world> <x> <y> <z> [<state>]"
+ ],
+ "cmd.list-header": [
+  "<prefix> <gray><white><player></white> のスクリーン（<count>）："
+ ],
+ "cmd.list-hover": [
+  "<gray>クリックで詳細"
+ ],
+ "cmd.local-applied": [
+  "<prefix> <green>あなたにのみ適用しました（LOCAL モード）。"
+ ],
+ "cmd.locked": [
+  "<prefix> <green>スクリーンをロックしました。"
+ ],
+ "cmd.loop": [
+  "<prefix> <green>ループ：<white><value></white>。"
+ ],
+ "cmd.missing-argument": [
+  "<prefix> <red>引数が足りません。"
+ ],
+ "cmd.mod-required": [
+  "<prefix> <red>このコマンドには MineTV MOD が必要です。"
+ ],
+ "cmd.mode": [
+  "<prefix> <green>モード：<white><value></white>。"
+ ],
+ "cmd.multiple-videos": [
+  "<prefix> <red>このリンクは複数の動画を指しています。コマンドには 1 本の動画のリンクが必要です。"
+ ],
+ "cmd.next": [
+  "<prefix> <green>次の項目。"
+ ],
+ "cmd.not-looking": [
+  "<prefix> <red>スクリーンを見る（64 ブロック以内）か <white>--screen</white> を使ってください。"
+ ],
+ "cmd.nothing-to-confirm": [
+  "<prefix> <red>確認するものがありません（または期限切れ）。"
+ ],
+ "cmd.paused": [
+  "<prefix> <green>一時停止しました。"
+ ],
+ "cmd.played": [
+  "<prefix> <green>再生中。"
+ ],
+ "cmd.players-only": [
+  "<prefix> <red>このコマンドはプレイヤーのみ使用できます。"
+ ],
+ "cmd.playlist-via-mod": [
+  "<prefix> <red>プレイリストは MOD メニューから取り込みます（スクリーンを Shift+右クリック）。"
+ ],
+ "cmd.prev": [
+  "<prefix> <green>現在の項目を最初から再生しました。"
+ ],
+ "cmd.queue-added": [
+  "<prefix> <green><white><name></white> のキューに追加しました。"
+ ],
+ "cmd.queue-cleared": [
+  "<prefix> <green>キューを空にしました。"
+ ],
+ "cmd.queue-empty": [
+  "<prefix> <gray><white><name></white> のキューは空です。"
+ ],
+ "cmd.queue-entry": [
+  " <gray><index>.</gray> <white><title></white> <dark_gray>[<duration>, <source>]"
+ ],
+ "cmd.queue-entry-current": [
+  " <green>▶ <index>.</green> <white><title></white> <dark_gray>[<duration>, <source>]"
+ ],
+ "cmd.queue-header": [
+  "<prefix> <gray><white><name></white> のキュー（<count>）、クリックで移動："
+ ],
+ "cmd.queue-moved": [
+  "<prefix> <green>項目 #<from> を位置 <to> に移動しました。"
+ ],
+ "cmd.queue-removed": [
+  "<prefix> <green>項目 #<index> を削除しました。"
+ ],
+ "cmd.radius": [
+  "<prefix> <green>音声半径：<white><value></white>（最大 <max>）。"
+ ],
+ "cmd.reloaded": [
+  "<prefix> <green>設定と言語を再読み込みしました。"
+ ],
+ "cmd.renamed": [
+  "<prefix> <green>スクリーン名を <white><name></white> に変更しました。"
+ ],
+ "cmd.rotated": [
+  "<prefix> <green><white><name></white> の映像を <white><degrees>°</white> に回転しました。"
+ ],
+ "cmd.screen-not-found": [
+  "<prefix> <red>スクリーン <white><screen></white> が見つかりません。"
+ ],
+ "cmd.seeked": [
+  "<prefix> <green><white><time></white> にシークしました。"
+ ],
+ "cmd.shuffle-off": [
+  "<prefix> <green>シャッフル オフ。"
+ ],
+ "cmd.shuffle-on": [
+  "<prefix> <green>シャッフル オン。"
+ ],
+ "cmd.specify-screen": [
+  "<prefix> <red>スクリーンを指定してください：<white>--screen <id|name></white>。"
+ ],
+ "cmd.speed": [
+  "<prefix> <green>速度：<white>×<speed></white>。"
+ ],
+ "cmd.trusted": [
+  "<prefix> <green><white><player></white> は <white><name></white> を操作できるようになりました。"
+ ],
+ "cmd.unknown-player": [
+  "<prefix> <red>プレイヤー <white><player></white> が見つかりません。"
+ ],
+ "cmd.unlocked": [
+  "<prefix> <green>スクリーンのロックを解除しました。"
+ ],
+ "cmd.untrusted": [
+  "<prefix> <green><white><player></white> は <white><name></white> の信頼から外れました。"
+ ],
+ "cmd.url-set": [
+  "<prefix> <green><white><name></white> のキューを置き換え、再生を開始しました。"
+ ],
+ "cmd.wand-given": [
+  "<prefix> <green>ワンドを渡しました。左クリック：ポイント 1、右クリック：ポイント 2。"
+ ],
+ "join.download-link": [
+  "<click:open_url:'<url>'><hover:show_text:'<gray><url>'><aqua><u>MOD をダウンロード</u></aqua></hover></click>"
+ ],
+ "join.no-mod": [
+  "<prefix> <yellow>このサーバーには MineTV の動画スクリーンがあります。視聴するには MineTV MOD を導入してください。</yellow> <download_link>"
+ ],
+ "join.outdated": [
+  "<prefix> <red>MineTV MOD に互換性がありません（クライアント プロトコル <client>、サーバー <server>）。更新してください。</red> <download_link>"
+ ],
+ "playback.reasons.age_restricted": [
+  "この動画は年齢制限（18+）があり、ログインしないと再生できません"
+ ],
+ "playback.reasons.bot_check": [
+  "サイトからボットでないことの確認を求められました。後でもう一度お試しください"
+ ],
+ "playback.reasons.members_only": [
+  "この動画はチャンネルメンバー限定です"
+ ],
+ "playback.reasons.not_live": [
+  "このチャンネルは現在配信していません"
+ ],
+ "playback.reasons.nothing_playable": [
+  "再生できるストリームが見つかりません"
+ ],
+ "playback.reasons.private": [
+  "この動画は非公開です"
+ ],
+ "playback.reasons.region_blocked": [
+  "この動画はあなたの国では視聴できません"
+ ],
+ "playback.reasons.resolve_failed": [
+  "この動画を読み込めませんでした"
+ ],
+ "playback.reasons.subscribers_only": [
+  "この配信はチャンネル登録者限定です"
+ ],
+ "playback.reasons.unavailable": [
+  "この動画は利用できません"
+ ],
+ "playback.reasons.unknown": [
+  "再生エラー"
+ ],
+ "playback.reasons.unsupported_codec": [
+  "このストリームは MineTV がデコードできない動画コーデックを使っています"
+ ],
+ "playback.skipped": [
+  "<prefix> <yellow>「<white><title></white>」をスキップしました：<reason>"
+ ],
+ "playback.stopped": [
+  "<prefix> <yellow>「<white><title></white>」を再生できませんでした：<reason>"
+ ],
+ "prefix": [
+  "<dark_gray>[<gradient:#00e5ff:#7c4dff>MineTV</gradient>]</dark_gray>"
+ ],
+ "protect.deleted": [
+  "<prefix> <yellow>スクリーン <white><name></white> を削除しました。"
+ ],
+ "protect.deleted-by": [
+  "<prefix> <yellow>あなたのスクリーン <white><name></white> は <white><player></white> により削除されました。"
+ ],
+ "protect.denied": [
+  "<red>このブロックは MineTV スクリーンの一部で、保護されています。"
+ ],
+ "reasons.denied.broadcast": [
+  "<prefix> <red>BROADCAST モードでは一時停止・シーク・速度変更はできません。"
+ ],
+ "reasons.denied.invalid_index": [
+  "<prefix> <red>その番号の項目はありません。"
+ ],
+ "reasons.denied.invalid_name": [
+  "<prefix> <red>無効な名前です（1-64 文字）。"
+ ],
+ "reasons.denied.invalid_url": [
+  "<prefix> <red>無効なリンク：2048 文字以内の http(s) URL が必要です。"
+ ],
+ "reasons.denied.invalid_value": [
+  "<prefix> <red>値が範囲外です。"
+ ],
+ "reasons.denied.live": [
+  "<prefix> <red>ライブ配信では一時停止・シーク・速度変更はできません。"
+ ],
+ "reasons.denied.local_mode": [
+  "<prefix> <red>このスクリーンは LOCAL モードです：各自が MOD メニューで再生を操作します。"
+ ],
+ "reasons.denied.locked": [
+  "<prefix> <red>所有者がこのスクリーンをロックしています。"
+ ],
+ "reasons.denied.name_taken": [
+  "<prefix> <red>同じ名前のスクリーンが既にあります。"
+ ],
+ "reasons.denied.no_permission": [
+  "<prefix> <red>権限がありません。"
+ ],
+ "reasons.denied.not_ready": [
+  "<prefix> <red>MineTV はまだ読み込み中です。数秒後に再試行してください。"
+ ],
+ "reasons.denied.nothing_playing": [
+  "<prefix> <red>何も再生されていません。"
+ ],
+ "reasons.denied.queue_empty": [
+  "<prefix> <red>キューは空です。"
+ ],
+ "reasons.denied.queue_full": [
+  "<prefix> <red>キューがいっぱいです（最大 <max>）。"
+ ],
+ "reasons.denied.rate_limited": [
+  "<prefix> <red>操作が多すぎます。少し待ってください。"
+ ],
+ "reasons.denied.source_not_allowed": [
+  "<prefix> <red>このソースのリンクは追加できません。"
+ ],
+ "reasons.denied.too_far": [
+  "<prefix> <red>スクリーンから離れすぎています。"
+ ],
+ "reasons.denied.unknown_item": [
+  "<prefix> <red>その項目はもうキューにありません。"
+ ],
+ "reasons.denied.unknown_screen": [
+  "<prefix> <red>スクリーンが見つかりません。"
+ ],
+ "reasons.selection.different_worlds": [
+  "<prefix> <red>2 点が別のワールドにあります。"
+ ],
+ "reasons.selection.incomplete": [
+  "<prefix> <red>まずワンドで 2 点を選択してください（<white>/mtv wand</white>）。"
+ ],
+ "reasons.selection.limit_reached": [
+  "<prefix> <red>スクリーン数の上限に達しました（<limit>）。"
+ ],
+ "reasons.selection.not_flat": [
+  "<prefix> <red>スクリーンの厚さはちょうど 1 ブロックである必要があります。"
+ ],
+ "reasons.selection.not_loaded": [
+  "<prefix> <red>スクリーン範囲が読み込まれていません - 近づいてください。"
+ ],
+ "reasons.selection.overlap": [
+  "<prefix> <red>選択範囲が他のスクリーンと重なっています。"
+ ],
+ "reasons.selection.too_large": [
+  "<prefix> <red>スクリーンが大きすぎます（最大 <max_width>×<max_height>）。"
+ ],
+ "reasons.selection.wrong_block": [
+  "<prefix> <red>ブロック <white><x>, <y>, <z></white>（<block>）はスクリーン素材ではありません。"
+ ],
+ "reasons.unknown": [
+  "<prefix> <red>操作が拒否されました。"
+ ],
+ "selection.cleared": [
+  "<prefix> <gray>選択を解除しました。"
+ ],
+ "selection.pos1": [
+  "<prefix> <gray>ポイント 1：<white><x>, <y>, <z>"
+ ],
+ "selection.pos2": [
+  "<prefix> <gray>ポイント 2：<white><x>, <y>, <z>"
+ ],
+ "selection.ready": [
+  "<green>選択範囲 <white><width>×<height></white> 準備完了 - 入力：<white>/mtv create [name]"
+ ],
+ "values.disabled": [
+  "オフ"
+ ],
+ "values.enabled": [
+  "オン"
+ ],
+ "values.facing.down": [
+  "下"
+ ],
+ "values.facing.east": [
+  "東"
+ ],
+ "values.facing.north": [
+  "北"
+ ],
+ "values.facing.south": [
+  "南"
+ ],
+ "values.facing.up": [
+  "上"
+ ],
+ "values.facing.west": [
+  "西"
+ ],
+ "values.live": [
+  "ライブ"
+ ],
+ "values.state.error": [
+  "エラー"
+ ],
+ "values.state.idle": [
+  "待機"
+ ],
+ "values.state.paused": [
+  "一時停止"
+ ],
+ "values.state.playing": [
+  "再生中"
+ ],
+ "values.state.waiting_next": [
+  "次の項目を待機中"
+ ],
+ "wand.lore1": [
+  "<gray>ブロックを左クリック：ポイント 1"
+ ],
+ "wand.lore2": [
+  "<gray>ブロックを右クリック：ポイント 2、次に <white>/mtv create"
+ ],
+ "wand.lore3": [
+  "<gray>空中で Shift+右クリック：解除"
+ ],
+ "wand.name": [
+  "<gradient:#00e5ff:#7c4dff><bold>MineTV ワンド</bold></gradient>"
+ ]
+}

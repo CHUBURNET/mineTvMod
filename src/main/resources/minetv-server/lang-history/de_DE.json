@@ -1,0 +1,390 @@
+{
+ "cmd.audio": [
+  "<prefix> <green>Audiomodus: <white><value></white>."
+ ],
+ "cmd.autoplay-off": [
+  "<prefix> <green>Autoplay aus."
+ ],
+ "cmd.autoplay-on": [
+  "<prefix> <green>Autoplay an."
+ ],
+ "cmd.client-setting": [
+  "<prefix> <green>Eigene Einstellung <white><setting></white> = <white><value></white>."
+ ],
+ "cmd.created": [
+  "<prefix> <green>Bildschirm <white><name></white> (<width>×<height>, Richtung <facing>) erstellt!"
+ ],
+ "cmd.delete-confirm": [
+  "<prefix> <yellow>Bildschirm <white><name></white> löschen? Tippe <click:run_command:'/minetv confirm'><white><u>/mtv confirm</u></white></click> innerhalb von <seconds> s."
+ ],
+ "cmd.deleted": [
+  "<prefix> <yellow>Bildschirm <white><name></white> gelöscht."
+ ],
+ "cmd.fit": [
+  "<prefix> <green>Anpassung: <white><value></white>."
+ ],
+ "cmd.flipped": [
+  "<prefix> <green>Bildseite: <white><facing></white>."
+ ],
+ "cmd.help": [
+  "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>Befehle (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>- Stab holen; Links-/Rechtsklick = Punkt 1/2</gray>\n<white>/mtv create [name]</white> <gray>- Bildschirm aus der Auswahl erstellen</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- Bildschirm löschen</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- Liste und Details</gray>\n<white>/mtv url <link></white> <gray>- Warteschlange ersetzen und abspielen</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- Warteschlange</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- Bildschirmeinstellungen</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- Bildschirmverwaltung</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- eigene Einstellungen (Mod nötig)</gray>\n<gray>Ohne <white>--screen <id|name></white> gilt der Bildschirm, auf den du schaust.</gray>",
+  "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>Befehle (/mtv = /minetv)</gray>\n<white>/mtv wand [clear]</white> <gray>- Stab holen; Links-/Rechtsklick = Punkt 1/2</gray>\n<white>/mtv create [name]</white> <gray>- Bildschirm aus der Auswahl erstellen</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- Bildschirm löschen</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- Liste und Details</gray>\n<white>/mtv url <link></white> <gray>- Warteschlange ersetzen und abspielen</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- Warteschlange</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- Bildschirmeinstellungen</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- Bildschirmverwaltung</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- eigene Einstellungen (Mod nötig)</gray>\n<gray>Ohne <white>--screen <id|name></white> gilt der Bildschirm, auf den du schaust.</gray>"
+ ],
+ "cmd.info": [
+  "<prefix> <aqua><bold><name></bold></aqua> <dark_gray><id></dark_gray>\n<gray>Besitzer: <white><owner></white>  Welt: <white><world></white>\n<gray>Blöcke: <white><x1> <y1> <z1></white> → <white><x2> <y2> <z2></white> (<white><width>×<height></white>, Richtung <white><facing></white>)\n<gray>Modus: <white><mode></white>  Wiederholen: <white><loop></white>  Zufällig: <white><shuffle></white>  Autoplay: <white><autoplay></white>\n<gray>Audio: <white><audio></white>, Radius <white><radius></white>  Anpassung: <white><fit></white>  Drehung: <white><rotation>°</white>  Gesperrt: <white><locked></white> (vertraut: <trusted>)\n<gray>Warteschlange: <white><queue></white>  Status: <white><state></white> ×<speed>\n<gray>Aktuell: <white><current></white> <dark_gray>[<position>]</dark_gray>"
+ ],
+ "cmd.invalid-choice": [
+  "<prefix> <red>Ungültiger Wert <white><value></white>. Möglich: <choices>."
+ ],
+ "cmd.invalid-setting": [
+  "<prefix> <red>Ungültiger Einstellungswert."
+ ],
+ "cmd.invalid-time": [
+  "<prefix> <red>Ungültige Zeit <white><value></white>. Beispiele: 90, 1:30, 1:02:03, +10, -10."
+ ],
+ "cmd.jumped": [
+  "<prefix> <green>Zu Eintrag #<index> gesprungen."
+ ],
+ "cmd.list-empty": [
+  "<prefix> <gray><white><player></white> hat keine Bildschirme."
+ ],
+ "cmd.list-entry": [
+  " <dark_gray>•</dark_gray> <aqua><name></aqua> <gray>- <owner>, <world> <x> <y> <z> [<state>]"
+ ],
+ "cmd.list-header": [
+  "<prefix> <gray>Bildschirme von <white><player></white> (<count>):"
+ ],
+ "cmd.list-hover": [
+  "<gray>Klicken für Details"
+ ],
+ "cmd.local-applied": [
+  "<prefix> <green>Nur für dich angewendet (LOCAL-Modus)."
+ ],
+ "cmd.locked": [
+  "<prefix> <green>Bildschirm gesperrt."
+ ],
+ "cmd.loop": [
+  "<prefix> <green>Wiederholen: <white><value></white>."
+ ],
+ "cmd.missing-argument": [
+  "<prefix> <red>Argument fehlt."
+ ],
+ "cmd.mod-required": [
+  "<prefix> <red>Dieser Befehl erfordert die MineTV-Mod."
+ ],
+ "cmd.mode": [
+  "<prefix> <green>Modus: <white><value></white>."
+ ],
+ "cmd.multiple-videos": [
+  "<prefix> <red>Dieser Link führt zu mehreren Videos. Befehle brauchen einen Link zu einem einzelnen Video."
+ ],
+ "cmd.next": [
+  "<prefix> <green>Nächster Eintrag."
+ ],
+ "cmd.not-looking": [
+  "<prefix> <red>Schau auf einen Bildschirm (bis 64 Blöcke) oder nutze <white>--screen</white>."
+ ],
+ "cmd.nothing-to-confirm": [
+  "<prefix> <red>Nichts zu bestätigen (oder abgelaufen)."
+ ],
+ "cmd.paused": [
+  "<prefix> <green>Pausiert."
+ ],
+ "cmd.played": [
+  "<prefix> <green>Wiedergabe."
+ ],
+ "cmd.players-only": [
+  "<prefix> <red>Nur Spieler können diesen Befehl nutzen."
+ ],
+ "cmd.playlist-via-mod": [
+  "<prefix> <red>Playlists werden über das Mod-Menü importiert (Shift+Rechtsklick auf den Bildschirm)."
+ ],
+ "cmd.prev": [
+  "<prefix> <green>Aktueller Eintrag neu gestartet."
+ ],
+ "cmd.queue-added": [
+  "<prefix> <green>Zur Warteschlange von <white><name></white> hinzugefügt."
+ ],
+ "cmd.queue-cleared": [
+  "<prefix> <green>Warteschlange geleert."
+ ],
+ "cmd.queue-empty": [
+  "<prefix> <gray>Die Warteschlange von <white><name></white> ist leer."
+ ],
+ "cmd.queue-entry": [
+  " <gray><index>.</gray> <white><title></white> <dark_gray>[<duration>, <source>]"
+ ],
+ "cmd.queue-entry-current": [
+  " <green>▶ <index>.</green> <white><title></white> <dark_gray>[<duration>, <source>]"
+ ],
+ "cmd.queue-header": [
+  "<prefix> <gray>Warteschlange von <white><name></white> (<count>), klicken zum Springen:"
+ ],
+ "cmd.queue-moved": [
+  "<prefix> <green>Eintrag #<from> an Position <to> verschoben."
+ ],
+ "cmd.queue-removed": [
+  "<prefix> <green>Eintrag #<index> entfernt."
+ ],
+ "cmd.radius": [
+  "<prefix> <green>Audioradius: <white><value></white> (maximal <max>)."
+ ],
+ "cmd.reloaded": [
+  "<prefix> <green>Konfiguration und Sprache neu geladen."
+ ],
+ "cmd.renamed": [
+  "<prefix> <green>Bildschirm umbenannt in <white><name></white>."
+ ],
+ "cmd.rotated": [
+  "<prefix> <green>Bild von <white><name></white> auf <white><degrees>°</white> gedreht."
+ ],
+ "cmd.screen-not-found": [
+  "<prefix> <red>Bildschirm <white><screen></white> nicht gefunden."
+ ],
+ "cmd.seeked": [
+  "<prefix> <green>Gespult auf <white><time></white>."
+ ],
+ "cmd.shuffle-off": [
+  "<prefix> <green>Zufallswiedergabe aus."
+ ],
+ "cmd.shuffle-on": [
+  "<prefix> <green>Zufallswiedergabe an."
+ ],
+ "cmd.specify-screen": [
+  "<prefix> <red>Gib einen Bildschirm an: <white>--screen <id|name></white>."
+ ],
+ "cmd.speed": [
+  "<prefix> <green>Tempo: <white>×<speed></white>."
+ ],
+ "cmd.trusted": [
+  "<prefix> <green><white><player></white> darf jetzt <white><name></white> steuern."
+ ],
+ "cmd.unknown-player": [
+  "<prefix> <red>Spieler <white><player></white> nicht gefunden."
+ ],
+ "cmd.unlocked": [
+  "<prefix> <green>Bildschirm entsperrt."
+ ],
+ "cmd.untrusted": [
+  "<prefix> <green><white><player></white> ist bei <white><name></white> nicht mehr vertraut."
+ ],
+ "cmd.url-set": [
+  "<prefix> <green>Warteschlange von <white><name></white> ersetzt, Wiedergabe gestartet."
+ ],
+ "cmd.wand-given": [
+  "<prefix> <green>Stab erhalten. Linksklick: Punkt 1, Rechtsklick: Punkt 2."
+ ],
+ "join.download-link": [
+  "<click:open_url:'<url>'><hover:show_text:'<gray><url>'><aqua><u>Mod herunterladen</u></aqua></hover></click>"
+ ],
+ "join.no-mod": [
+  "<prefix> <yellow>Dieser Server hat MineTV-Bildschirme. Installiere die MineTV-Mod, um sie zu sehen.</yellow> <download_link>"
+ ],
+ "join.outdated": [
+  "<prefix> <red>Deine MineTV-Mod ist inkompatibel (Client-Protokoll <client>, Server <server>). Bitte aktualisieren.</red> <download_link>"
+ ],
+ "playback.reasons.age_restricted": [
+  "Dieses Video ist altersbeschränkt (18+) und kann ohne Anmeldung nicht abgespielt werden"
+ ],
+ "playback.reasons.bot_check": [
+  "Die Seite verlangt eine Bestätigung, dass du kein Bot bist; versuche es später erneut"
+ ],
+ "playback.reasons.members_only": [
+  "Dieses Video ist nur für Kanalmitglieder"
+ ],
+ "playback.reasons.not_live": [
+  "Dieser Kanal ist gerade nicht live"
+ ],
+ "playback.reasons.nothing_playable": [
+  "Kein abspielbarer Stream gefunden"
+ ],
+ "playback.reasons.private": [
+  "Dieses Video ist privat"
+ ],
+ "playback.reasons.region_blocked": [
+  "Dieses Video ist in deinem Land nicht verfügbar"
+ ],
+ "playback.reasons.resolve_failed": [
+  "Dieses Video konnte nicht geladen werden"
+ ],
+ "playback.reasons.subscribers_only": [
+  "Dieser Stream ist nur für Abonnenten des Kanals"
+ ],
+ "playback.reasons.unavailable": [
+  "Dieses Video ist nicht verfügbar"
+ ],
+ "playback.reasons.unknown": [
+  "Wiedergabefehler"
+ ],
+ "playback.reasons.unsupported_codec": [
+  "Der Stream nutzt einen Videocodec, den MineTV nicht dekodieren kann"
+ ],
+ "playback.skipped": [
+  "<prefix> <yellow>„<white><title></white>“ übersprungen: <reason>"
+ ],
+ "playback.stopped": [
+  "<prefix> <yellow>„<white><title></white>“ konnte nicht abgespielt werden: <reason>"
+ ],
+ "prefix": [
+  "<dark_gray>[<gradient:#00e5ff:#7c4dff>MineTV</gradient>]</dark_gray>"
+ ],
+ "protect.deleted": [
+  "<prefix> <yellow>Bildschirm <white><name></white> gelöscht."
+ ],
+ "protect.deleted-by": [
+  "<prefix> <yellow>Dein Bildschirm <white><name></white> wurde von <white><player></white> gelöscht."
+ ],
+ "protect.denied": [
+  "<red>Dieser Block gehört zu einem MineTV-Bildschirm und ist geschützt."
+ ],
+ "reasons.denied.broadcast": [
+  "<prefix> <red>Pause, Spulen und Tempo sind im BROADCAST-Modus nicht verfügbar."
+ ],
+ "reasons.denied.invalid_index": [
+  "<prefix> <red>Es gibt keinen Eintrag mit dieser Nummer."
+ ],
+ "reasons.denied.invalid_name": [
+  "<prefix> <red>Ungültiger Name (1-64 Zeichen)."
+ ],
+ "reasons.denied.invalid_url": [
+  "<prefix> <red>Ungültiger Link: nötig ist eine http(s)-URL mit höchstens 2048 Zeichen."
+ ],
+ "reasons.denied.invalid_value": [
+  "<prefix> <red>Wert außerhalb des Bereichs."
+ ],
+ "reasons.denied.live": [
+  "<prefix> <red>Pause, Spulen und Tempo sind bei Livestreams nicht verfügbar."
+ ],
+ "reasons.denied.local_mode": [
+  "<prefix> <red>Dieser Bildschirm ist im LOCAL-Modus: jeder steuert seine Wiedergabe im Mod-Menü."
+ ],
+ "reasons.denied.locked": [
+  "<prefix> <red>Der Besitzer hat diesen Bildschirm gesperrt."
+ ],
+ "reasons.denied.name_taken": [
+  "<prefix> <red>Ein Bildschirm mit diesem Namen existiert bereits."
+ ],
+ "reasons.denied.no_permission": [
+  "<prefix> <red>Dazu fehlt dir die Berechtigung."
+ ],
+ "reasons.denied.not_ready": [
+  "<prefix> <red>MineTV lädt noch, versuche es gleich erneut."
+ ],
+ "reasons.denied.nothing_playing": [
+  "<prefix> <red>Es läuft nichts."
+ ],
+ "reasons.denied.queue_empty": [
+  "<prefix> <red>Die Warteschlange ist leer."
+ ],
+ "reasons.denied.queue_full": [
+  "<prefix> <red>Die Warteschlange ist voll (maximal <max>)."
+ ],
+ "reasons.denied.rate_limited": [
+  "<prefix> <red>Zu viele Aktionen, langsamer bitte."
+ ],
+ "reasons.denied.source_not_allowed": [
+  "<prefix> <red>Links aus dieser Quelle darfst du nicht hinzufügen."
+ ],
+ "reasons.denied.too_far": [
+  "<prefix> <red>Du bist zu weit vom Bildschirm entfernt."
+ ],
+ "reasons.denied.unknown_item": [
+  "<prefix> <red>Dieser Eintrag ist nicht mehr in der Warteschlange."
+ ],
+ "reasons.denied.unknown_screen": [
+  "<prefix> <red>Bildschirm nicht gefunden."
+ ],
+ "reasons.selection.different_worlds": [
+  "<prefix> <red>Die beiden Punkte liegen in verschiedenen Welten."
+ ],
+ "reasons.selection.incomplete": [
+  "<prefix> <red>Wähle zuerst zwei Punkte mit dem Stab (<white>/mtv wand</white>)."
+ ],
+ "reasons.selection.limit_reached": [
+  "<prefix> <red>Du hast dein Bildschirmlimit erreicht (<limit>)."
+ ],
+ "reasons.selection.not_flat": [
+  "<prefix> <red>Ein Bildschirm muss genau einen Block dick sein."
+ ],
+ "reasons.selection.not_loaded": [
+  "<prefix> <red>Der Bildschirmbereich ist nicht geladen - geh näher heran."
+ ],
+ "reasons.selection.overlap": [
+  "<prefix> <red>Die Auswahl überschneidet einen anderen Bildschirm."
+ ],
+ "reasons.selection.too_large": [
+  "<prefix> <red>Der Bildschirm ist zu groß (maximal <max_width>×<max_height>)."
+ ],
+ "reasons.selection.wrong_block": [
+  "<prefix> <red>Block <white><x>, <y>, <z></white> (<block>) ist kein Bildschirmmaterial."
+ ],
+ "reasons.unknown": [
+  "<prefix> <red>Aktion abgelehnt."
+ ],
+ "selection.cleared": [
+  "<prefix> <gray>Auswahl aufgehoben."
+ ],
+ "selection.pos1": [
+  "<prefix> <gray>Punkt 1: <white><x>, <y>, <z>"
+ ],
+ "selection.pos2": [
+  "<prefix> <gray>Punkt 2: <white><x>, <y>, <z>"
+ ],
+ "selection.ready": [
+  "<green>Auswahl <white><width>×<height></white> fertig - tippe <white>/mtv create [name]"
+ ],
+ "values.disabled": [
+  "aus"
+ ],
+ "values.enabled": [
+  "an"
+ ],
+ "values.facing.down": [
+  "unten"
+ ],
+ "values.facing.east": [
+  "Osten"
+ ],
+ "values.facing.north": [
+  "Norden"
+ ],
+ "values.facing.south": [
+  "Süden"
+ ],
+ "values.facing.up": [
+  "oben"
+ ],
+ "values.facing.west": [
+  "Westen"
+ ],
+ "values.live": [
+  "live"
+ ],
+ "values.state.error": [
+  "Fehler"
+ ],
+ "values.state.idle": [
+  "inaktiv"
+ ],
+ "values.state.paused": [
+  "pausiert"
+ ],
+ "values.state.playing": [
+  "läuft"
+ ],
+ "values.state.waiting_next": [
+  "wartet auf nächsten Eintrag"
+ ],
+ "wand.lore1": [
+  "<gray>Linksklick auf Block: Punkt 1"
+ ],
+ "wand.lore2": [
+  "<gray>Rechtsklick auf Block: Punkt 2, dann <white>/mtv create"
+ ],
+ "wand.lore3": [
+  "<gray>Shift+Rechtsklick in die Luft: aufheben"
+ ],
+ "wand.name": [
+  "<gradient:#00e5ff:#7c4dff><bold>MineTV-Stab</bold></gradient>"
+ ]
+}

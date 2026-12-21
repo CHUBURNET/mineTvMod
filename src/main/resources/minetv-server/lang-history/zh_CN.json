@@ -1,0 +1,390 @@
+{
+ "cmd.audio": [
+  "<prefix> <green>音频模式：<white><value></white>。"
+ ],
+ "cmd.autoplay-off": [
+  "<prefix> <green>自动播放已关闭。"
+ ],
+ "cmd.autoplay-on": [
+  "<prefix> <green>自动播放已开启。"
+ ],
+ "cmd.client-setting": [
+  "<prefix> <green>个人设置 <white><setting></white> = <white><value></white>。"
+ ],
+ "cmd.created": [
+  "<prefix> <green>屏幕 <white><name></white>（<width>×<height>，朝向 <facing>）已创建！"
+ ],
+ "cmd.delete-confirm": [
+  "<prefix> <yellow>删除屏幕 <white><name></white>？请在 <seconds> 秒内输入 <click:run_command:'/minetv confirm'><white><u>/mtv confirm</u></white></click>。"
+ ],
+ "cmd.deleted": [
+  "<prefix> <yellow>屏幕 <white><name></white> 已删除。"
+ ],
+ "cmd.fit": [
+  "<prefix> <green>适配：<white><value></white>。"
+ ],
+ "cmd.flipped": [
+  "<prefix> <green>画面朝向：<white><facing></white>。"
+ ],
+ "cmd.help": [
+  "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>命令（/mtv = /minetv）</gray>\n<white>/mtv wand</white> <gray>- 获取魔杖；左/右键 = 点 1/2</gray>\n<white>/mtv create [name]</white> <gray>- 用选区创建屏幕</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- 删除屏幕</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- 列表与详情</gray>\n<white>/mtv url <link></white> <gray>- 替换队列并播放</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- 队列</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- 屏幕设置</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- 屏幕管理</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- 个人设置（需要模组）</gray>\n<gray>未指定 <white>--screen <id|name></white> 时使用你正在看的屏幕。</gray>",
+  "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>命令（/mtv = /minetv）</gray>\n<white>/mtv wand [clear]</white> <gray>- 获取魔杖；左/右键 = 点 1/2</gray>\n<white>/mtv create [name]</white> <gray>- 用选区创建屏幕</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- 删除屏幕</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- 列表与详情</gray>\n<white>/mtv url <link></white> <gray>- 替换队列并播放</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- 队列</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- 屏幕设置</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- 屏幕管理</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- 个人设置（需要模组）</gray>\n<gray>未指定 <white>--screen <id|name></white> 时使用你正在看的屏幕。</gray>"
+ ],
+ "cmd.info": [
+  "<prefix> <aqua><bold><name></bold></aqua> <dark_gray><id></dark_gray>\n<gray>所有者：<white><owner></white>  世界：<white><world></white>\n<gray>方块：<white><x1> <y1> <z1></white> → <white><x2> <y2> <z2></white>（<white><width>×<height></white>，朝向 <white><facing></white>）\n<gray>模式：<white><mode></white>  循环：<white><loop></white>  随机：<white><shuffle></white>  自动播放：<white><autoplay></white>\n<gray>音频：<white><audio></white>，半径 <white><radius></white>  适配：<white><fit></white>  旋转：<white><rotation>°</white>  锁定：<white><locked></white>（信任：<trusted>）\n<gray>队列：<white><queue></white>  状态：<white><state></white> ×<speed>\n<gray>当前：<white><current></white> <dark_gray>[<position>]</dark_gray>"
+ ],
+ "cmd.invalid-choice": [
+  "<prefix> <red>无效值 <white><value></white>。可选：<choices>。"
+ ],
+ "cmd.invalid-setting": [
+  "<prefix> <red>设置值无效。"
+ ],
+ "cmd.invalid-time": [
+  "<prefix> <red>时间无效 <white><value></white>。示例：90, 1:30, 1:02:03, +10, -10。"
+ ],
+ "cmd.jumped": [
+  "<prefix> <green>已跳转到第 #<index> 项。"
+ ],
+ "cmd.list-empty": [
+  "<prefix> <gray><white><player></white> 没有屏幕。"
+ ],
+ "cmd.list-entry": [
+  " <dark_gray>•</dark_gray> <aqua><name></aqua> <gray>- <owner>, <world> <x> <y> <z> [<state>]"
+ ],
+ "cmd.list-header": [
+  "<prefix> <gray><white><player></white> 的屏幕（<count>）："
+ ],
+ "cmd.list-hover": [
+  "<gray>点击查看详情"
+ ],
+ "cmd.local-applied": [
+  "<prefix> <green>仅对你生效（LOCAL 模式）。"
+ ],
+ "cmd.locked": [
+  "<prefix> <green>屏幕已锁定。"
+ ],
+ "cmd.loop": [
+  "<prefix> <green>循环：<white><value></white>。"
+ ],
+ "cmd.missing-argument": [
+  "<prefix> <red>缺少参数。"
+ ],
+ "cmd.mod-required": [
+  "<prefix> <red>此命令需要 MineTV 模组。"
+ ],
+ "cmd.mode": [
+  "<prefix> <green>模式：<white><value></white>。"
+ ],
+ "cmd.multiple-videos": [
+  "<prefix> <red>该链接指向多个视频。命令需要单个视频的链接。"
+ ],
+ "cmd.next": [
+  "<prefix> <green>下一项。"
+ ],
+ "cmd.not-looking": [
+  "<prefix> <red>请看向屏幕（64 格内）或使用 <white>--screen</white>。"
+ ],
+ "cmd.nothing-to-confirm": [
+  "<prefix> <red>没有需要确认的操作（或已过期）。"
+ ],
+ "cmd.paused": [
+  "<prefix> <green>已暂停。"
+ ],
+ "cmd.played": [
+  "<prefix> <green>播放中。"
+ ],
+ "cmd.players-only": [
+  "<prefix> <red>只有玩家可以使用此命令。"
+ ],
+ "cmd.playlist-via-mod": [
+  "<prefix> <red>播放列表请通过模组菜单导入（Shift+右键屏幕）。"
+ ],
+ "cmd.prev": [
+  "<prefix> <green>当前项已从头播放。"
+ ],
+ "cmd.queue-added": [
+  "<prefix> <green>已加入 <white><name></white> 的队列。"
+ ],
+ "cmd.queue-cleared": [
+  "<prefix> <green>队列已清空。"
+ ],
+ "cmd.queue-empty": [
+  "<prefix> <gray><white><name></white> 的队列为空。"
+ ],
+ "cmd.queue-entry": [
+  " <gray><index>.</gray> <white><title></white> <dark_gray>[<duration>, <source>]"
+ ],
+ "cmd.queue-entry-current": [
+  " <green>▶ <index>.</green> <white><title></white> <dark_gray>[<duration>, <source>]"
+ ],
+ "cmd.queue-header": [
+  "<prefix> <gray><white><name></white> 的队列（<count>），点击跳转："
+ ],
+ "cmd.queue-moved": [
+  "<prefix> <green>第 #<from> 项已移到位置 <to>。"
+ ],
+ "cmd.queue-removed": [
+  "<prefix> <green>已移除第 #<index> 项。"
+ ],
+ "cmd.radius": [
+  "<prefix> <green>音频半径：<white><value></white>（最大 <max>）。"
+ ],
+ "cmd.reloaded": [
+  "<prefix> <green>配置和语言已重新加载。"
+ ],
+ "cmd.renamed": [
+  "<prefix> <green>屏幕已重命名为 <white><name></white>。"
+ ],
+ "cmd.rotated": [
+  "<prefix> <green><white><name></white> 的画面已旋转到 <white><degrees>°</white>。"
+ ],
+ "cmd.screen-not-found": [
+  "<prefix> <red>未找到屏幕 <white><screen></white>。"
+ ],
+ "cmd.seeked": [
+  "<prefix> <green>已跳转到 <white><time></white>。"
+ ],
+ "cmd.shuffle-off": [
+  "<prefix> <green>随机播放已关闭。"
+ ],
+ "cmd.shuffle-on": [
+  "<prefix> <green>随机播放已开启。"
+ ],
+ "cmd.specify-screen": [
+  "<prefix> <red>请指定屏幕：<white>--screen <id|name></white>。"
+ ],
+ "cmd.speed": [
+  "<prefix> <green>速度：<white>×<speed></white>。"
+ ],
+ "cmd.trusted": [
+  "<prefix> <green><white><player></white> 现在可以控制 <white><name></white>。"
+ ],
+ "cmd.unknown-player": [
+  "<prefix> <red>未找到玩家 <white><player></white>。"
+ ],
+ "cmd.unlocked": [
+  "<prefix> <green>屏幕已解锁。"
+ ],
+ "cmd.untrusted": [
+  "<prefix> <green><white><player></white> 不再被 <white><name></white> 信任。"
+ ],
+ "cmd.url-set": [
+  "<prefix> <green><white><name></white> 的队列已替换，开始播放。"
+ ],
+ "cmd.wand-given": [
+  "<prefix> <green>已获得魔杖。左键：点 1，右键：点 2。"
+ ],
+ "join.download-link": [
+  "<click:open_url:'<url>'><hover:show_text:'<gray><url>'><aqua><u>下载模组</u></aqua></hover></click>"
+ ],
+ "join.no-mod": [
+  "<prefix> <yellow>本服务器有 MineTV 视频屏幕。安装 MineTV 模组即可观看。</yellow> <download_link>"
+ ],
+ "join.outdated": [
+  "<prefix> <red>你的 MineTV 模组不兼容（客户端协议 <client>，服务器 <server>）。请更新。</red> <download_link>"
+ ],
+ "playback.reasons.age_restricted": [
+  "此视频有年龄限制（18+），不登录无法播放"
+ ],
+ "playback.reasons.bot_check": [
+  "网站要求确认你不是机器人；请稍后再试"
+ ],
+ "playback.reasons.members_only": [
+  "此视频仅限频道会员观看"
+ ],
+ "playback.reasons.not_live": [
+  "该频道当前未在直播"
+ ],
+ "playback.reasons.nothing_playable": [
+  "找不到可播放的流"
+ ],
+ "playback.reasons.private": [
+  "这是私享视频"
+ ],
+ "playback.reasons.region_blocked": [
+  "此视频在你所在的国家/地区不可用"
+ ],
+ "playback.reasons.resolve_failed": [
+  "无法加载此视频"
+ ],
+ "playback.reasons.subscribers_only": [
+  "此直播仅限频道订阅者观看"
+ ],
+ "playback.reasons.unavailable": [
+  "此视频不可用"
+ ],
+ "playback.reasons.unknown": [
+  "播放错误"
+ ],
+ "playback.reasons.unsupported_codec": [
+  "该流使用了 MineTV 无法解码的视频编码"
+ ],
+ "playback.skipped": [
+  "<prefix> <yellow>已跳过“<white><title></white>”：<reason>"
+ ],
+ "playback.stopped": [
+  "<prefix> <yellow>无法播放“<white><title></white>”：<reason>"
+ ],
+ "prefix": [
+  "<dark_gray>[<gradient:#00e5ff:#7c4dff>MineTV</gradient>]</dark_gray>"
+ ],
+ "protect.deleted": [
+  "<prefix> <yellow>屏幕 <white><name></white> 已删除。"
+ ],
+ "protect.deleted-by": [
+  "<prefix> <yellow>你的屏幕 <white><name></white> 已被 <white><player></white> 删除。"
+ ],
+ "protect.denied": [
+  "<red>该方块属于 MineTV 屏幕，受到保护。"
+ ],
+ "reasons.denied.broadcast": [
+  "<prefix> <red>BROADCAST 模式下无法暂停、跳转或调速。"
+ ],
+ "reasons.denied.invalid_index": [
+  "<prefix> <red>没有该编号的项目。"
+ ],
+ "reasons.denied.invalid_name": [
+  "<prefix> <red>名称无效（1-64 个字符）。"
+ ],
+ "reasons.denied.invalid_url": [
+  "<prefix> <red>链接无效：需要不超过 2048 个字符的 http(s) 网址。"
+ ],
+ "reasons.denied.invalid_value": [
+  "<prefix> <red>数值超出范围。"
+ ],
+ "reasons.denied.live": [
+  "<prefix> <red>直播无法暂停、跳转或调速。"
+ ],
+ "reasons.denied.local_mode": [
+  "<prefix> <red>此屏幕为 LOCAL 模式：每人在模组菜单中控制自己的播放。"
+ ],
+ "reasons.denied.locked": [
+  "<prefix> <red>屏幕主人已锁定此屏幕。"
+ ],
+ "reasons.denied.name_taken": [
+  "<prefix> <red>已存在同名屏幕。"
+ ],
+ "reasons.denied.no_permission": [
+  "<prefix> <red>你没有权限。"
+ ],
+ "reasons.denied.not_ready": [
+  "<prefix> <red>MineTV 仍在加载，请稍后再试。"
+ ],
+ "reasons.denied.nothing_playing": [
+  "<prefix> <red>当前没有播放内容。"
+ ],
+ "reasons.denied.queue_empty": [
+  "<prefix> <red>队列为空。"
+ ],
+ "reasons.denied.queue_full": [
+  "<prefix> <red>队列已满（最多 <max>）。"
+ ],
+ "reasons.denied.rate_limited": [
+  "<prefix> <red>操作过于频繁，请稍候。"
+ ],
+ "reasons.denied.source_not_allowed": [
+  "<prefix> <red>你不能添加此来源的链接。"
+ ],
+ "reasons.denied.too_far": [
+  "<prefix> <red>你离屏幕太远了。"
+ ],
+ "reasons.denied.unknown_item": [
+  "<prefix> <red>该项目已不在队列中。"
+ ],
+ "reasons.denied.unknown_screen": [
+  "<prefix> <red>未找到屏幕。"
+ ],
+ "reasons.selection.different_worlds": [
+  "<prefix> <red>两个点不在同一个世界。"
+ ],
+ "reasons.selection.incomplete": [
+  "<prefix> <red>请先用魔杖选择两个点（<white>/mtv wand</white>）。"
+ ],
+ "reasons.selection.limit_reached": [
+  "<prefix> <red>已达到屏幕数量上限（<limit>）。"
+ ],
+ "reasons.selection.not_flat": [
+  "<prefix> <red>屏幕厚度必须正好是一个方块。"
+ ],
+ "reasons.selection.not_loaded": [
+  "<prefix> <red>屏幕区域未加载 - 请靠近一些。"
+ ],
+ "reasons.selection.overlap": [
+  "<prefix> <red>选区与其他屏幕重叠。"
+ ],
+ "reasons.selection.too_large": [
+  "<prefix> <red>屏幕过大（最大 <max_width>×<max_height>）。"
+ ],
+ "reasons.selection.wrong_block": [
+  "<prefix> <red>方块 <white><x>, <y>, <z></white>（<block>）不是屏幕材料。"
+ ],
+ "reasons.unknown": [
+  "<prefix> <red>操作被拒绝。"
+ ],
+ "selection.cleared": [
+  "<prefix> <gray>已清除选区。"
+ ],
+ "selection.pos1": [
+  "<prefix> <gray>点 1：<white><x>, <y>, <z>"
+ ],
+ "selection.pos2": [
+  "<prefix> <gray>点 2：<white><x>, <y>, <z>"
+ ],
+ "selection.ready": [
+  "<green>选区 <white><width>×<height></white> 已就绪 - 输入 <white>/mtv create [name]"
+ ],
+ "values.disabled": [
+  "关"
+ ],
+ "values.enabled": [
+  "开"
+ ],
+ "values.facing.down": [
+  "下"
+ ],
+ "values.facing.east": [
+  "东"
+ ],
+ "values.facing.north": [
+  "北"
+ ],
+ "values.facing.south": [
+  "南"
+ ],
+ "values.facing.up": [
+  "上"
+ ],
+ "values.facing.west": [
+  "西"
+ ],
+ "values.live": [
+  "直播"
+ ],
+ "values.state.error": [
+  "错误"
+ ],
+ "values.state.idle": [
+  "空闲"
+ ],
+ "values.state.paused": [
+  "已暂停"
+ ],
+ "values.state.playing": [
+  "播放中"
+ ],
+ "values.state.waiting_next": [
+  "等待下一项"
+ ],
+ "wand.lore1": [
+  "<gray>左键方块：点 1"
+ ],
+ "wand.lore2": [
+  "<gray>右键方块：点 2，然后 <white>/mtv create"
+ ],
+ "wand.lore3": [
+  "<gray>对空气 Shift+右键：清除"
+ ],
+ "wand.name": [
+  "<gradient:#00e5ff:#7c4dff><bold>MineTV 魔杖</bold></gradient>"
+ ]
+}
