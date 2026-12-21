@@ -567,16 +567,18 @@ public final class MineTvMenuScreen extends Screen {
         }
         QueueItem current = currentItem(s);
         int currentIndex = current == null ? -1 : s.queue().indexOf(current);
-        if (!MenuRules.movesAboveCurrent(from, idx, currentIndex)) {
+        int playNow = MenuRules.playNowAfterMove(from, idx, currentIndex);
+        if (playNow < 0) {
             send(C2SPacket.QueueEdit.move(screenId, sel.itemId(), idx));
             return;
         }
-        // Above the current item it would only play after the whole queue: offer to play it now.
+        // Another item ends up above the playing one (moved up past it, or the playing one moved down):
+        // it would only play after the whole queue, so offer to switch to it now.
         UUID itemId = sel.itemId();
         minecraft.gui.setScreen(new ConfirmScreen(yes -> {
             if (yes) {
                 send(C2SPacket.QueueEdit.move(screenId, itemId, idx));
-                send(C2SPacket.Control.jumpTo(screenId, idx));
+                send(C2SPacket.Control.jumpTo(screenId, playNow));
             }
             minecraft.gui.setScreen(this);
         }, Component.translatable("minetv.menu.play_now_move.title"),

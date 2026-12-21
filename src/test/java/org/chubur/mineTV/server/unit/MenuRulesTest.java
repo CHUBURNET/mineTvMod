@@ -135,12 +135,24 @@ class MenuRulesTest {
     }
 
     @Test
-    void movingAnItemAboveTheCurrentOneAsksToPlayItNow() {
-        assertTrue(MenuRules.movesAboveCurrent(1, 0, 0), "right below the current item, moved up");
-        assertTrue(MenuRules.movesAboveCurrent(3, 2, 2));
-        assertFalse(MenuRules.movesAboveCurrent(3, 2, 1), "still below the current item");
-        assertFalse(MenuRules.movesAboveCurrent(0, 1, 2), "already above it");
-        assertFalse(MenuRules.movesAboveCurrent(1, 0, 1), "the current item itself");
-        assertFalse(MenuRules.movesAboveCurrent(1, 0, -1), "nothing is playing");
+    void movingAnItemUpAboveTheCurrentOneSwitchesToIt() {
+        assertEquals(0, MenuRules.playNowAfterMove(1, 0, 0), "right below the current item, moved up");
+        assertEquals(2, MenuRules.playNowAfterMove(3, 2, 2));
+        assertEquals(0, MenuRules.playNowAfterMove(3, 0, 1), "moved far up past it");
+        assertEquals(-1, MenuRules.playNowAfterMove(3, 2, 1), "still below the current item");
+        assertEquals(-1, MenuRules.playNowAfterMove(0, 1, 2), "already above it, stays above");
+        assertEquals(-1, MenuRules.playNowAfterMove(0, 2, 1), "from above to below: the current item keeps playing");
+        assertEquals(-1, MenuRules.playNowAfterMove(1, 0, -1), "nothing is playing");
+    }
+
+    @Test
+    void movingTheCurrentItemDownSwitchesToTheItemNowFirst() {
+        // Queue [A*, B, C], A playing, "down": [B, A*, C] -> switch to B, now at index 0.
+        assertEquals(0, MenuRules.playNowAfterMove(0, 1, 0));
+        assertEquals(0, MenuRules.playNowAfterMove(0, 2, 0), "moved to the end");
+        assertEquals(2, MenuRules.playNowAfterMove(2, 3, 2), "the item that takes its place");
+        assertEquals(-1, MenuRules.playNowAfterMove(1, 0, 1), "the current item moved up: nothing passes it");
+        assertEquals(-1, MenuRules.playNowAfterMove(0, 1, -1), "nothing is playing");
+        assertEquals(-1, MenuRules.playNowAfterMove(0, 0, 0), "not moved");
     }
 }

@@ -103,15 +103,31 @@ public final class MenuRules {
     }
 
     /**
-     * Whether moving a queue item puts it above the current one, where it would only play after the rest of
-     * the queue: the menu offers to play it right away instead.
+     * Which item should play after moving a queue item when the move puts another item above the current one.
+     * The rule is the same in both directions: an item that was below the current one and ends up above it
+     * would only play after the rest of the queue, so the menu offers to switch to it right away.
+     * <ul>
+     *   <li>an item below the current one moved to or above it: that item, at {@code to};</li>
+     *   <li>the current item moved down: the item that took its place, at {@code from}.</li>
+     * </ul>
      *
-     * @param from         the item's index before the move
+     * @param from         the moved item's index before the move
      * @param to           its index after the move
-     * @param currentIndex index of the current item, -1 when none
+     * @param currentIndex index of the current item before the move, -1 when none
+     * @return the index (in the queue after the move) to jump to, or -1 when the current item stays where it
+     *         is in the play order and no confirmation is needed
      */
-    public static boolean movesAboveCurrent(int from, int to, int currentIndex) {
-        return currentIndex >= 0 && from > currentIndex && to <= currentIndex;
+    public static int playNowAfterMove(int from, int to, int currentIndex) {
+        if (currentIndex < 0 || from == to) {
+            return -1;
+        }
+        if (from > currentIndex && to <= currentIndex) {
+            return to;
+        }
+        if (from == currentIndex && to > currentIndex) {
+            return from;
+        }
+        return -1;
     }
 
     /** @return null when the screen settings may be changed, else the reason */

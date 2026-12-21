@@ -23,6 +23,9 @@ their protocol versions are equal; each entry names the protocol and the oldest 
 
 - The chat line about a failed video said "skipped" when it was the last video and the loop was off, although
   nothing else played; it now says the video could not be played.
+- Moving the playing video down in the menu queue left it playing although another video was now above it. Moving
+  works the same in both directions now: whenever another video ends up above the playing one, the menu asks
+  "Another video will start playing. Switch?", and "Yes" switches to that video.
 
 ## [1.0.0-beta.7] - 2026-12-21
 
