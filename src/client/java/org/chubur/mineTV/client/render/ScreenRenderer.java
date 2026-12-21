@@ -23,7 +23,10 @@ import org.chubur.mineTV.render.ScreenGeometry;
  * Draws screen quads through the Blaze3D abstraction (PLAN.md §5). The pipeline reuses the vanilla
  * {@code core/text} shaders with the {@code IS_SEE_THROUGH} define, which samples {@code Sampler0} and
  * multiplies by the vertex colour only — no lightmap, no fog — but unlike the vanilla see-through pipeline
- * it keeps the depth test and depth write, with the same polygon offset as {@code TEXT_POLYGON_OFFSET}.
+ * it keeps the depth test and depth write. There is no polygon offset: the depth buffer is 32-bit float with
+ * reversed Z, precise to about 10⁻⁴ blocks even 1000 blocks away, so the picture's own distance from the face
+ * ({@link #PICTURE_OFFSET}) keeps it apart from the block. A slope-scaled offset would pull the picture
+ * towards the camera when seen at a grazing angle, through whatever stands right in front of it.
  * Shaders are compiled lazily by both backends on first use.
  */
 public final class ScreenRenderer {
@@ -38,7 +41,7 @@ public final class ScreenRenderer {
             .withVertexShader("core/text")
             .withFragmentShader("core/text")
             .withShaderDefine("IS_SEE_THROUGH")
-            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true, 1.0F, 10.0F))
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
             .build();
 
     public static final Identifier BLACK = Identifier.fromNamespaceAndPath("minetv", "screen/black");

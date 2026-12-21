@@ -3,12 +3,14 @@
   "wand": {
     "name": "<gradient:#00e5ff:#7c4dff><bold>MineTV ワンド</bold></gradient>",
     "lore1": "<gray>ブロックを左クリック：ポイント 1",
-    "lore2": "<gray>ブロックを右クリック：ポイント 2、次に <white>/mtv create"
+    "lore2": "<gray>ブロックを右クリック：ポイント 2、次に <white>/mtv create",
+    "lore3": "<gray>空中で Shift+右クリック：解除"
   },
   "selection": {
     "pos1": "<prefix> <gray>ポイント 1：<white><x>, <y>, <z>",
     "pos2": "<prefix> <gray>ポイント 2：<white><x>, <y>, <z>",
-    "ready": "<green>選択範囲 <white><width>×<height></white> 準備完了 - 入力：<white>/mtv create [name]"
+    "ready": "<green>選択範囲 <white><width>×<height></white> 準備完了 - 入力：<white>/mtv create [name]",
+    "cleared": "<prefix> <gray>選択を解除しました。"
   },
   "protect": {
     "denied": "<red>このブロックは MineTV スクリーンの一部で、保護されています。",
@@ -55,7 +57,7 @@
     }
   },
   "cmd": {
-    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>コマンド（/mtv = /minetv）</gray>\n<white>/mtv wand</white> <gray>- ワンドを入手；左/右クリック = ポイント 1/2</gray>\n<white>/mtv create [name]</white> <gray>- 選択範囲からスクリーンを作成</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- スクリーンを削除</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- 一覧と詳細</gray>\n<white>/mtv url <link></white> <gray>- キューを置き換えて再生</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- キュー</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- スクリーン設定</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- スクリーン管理</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- 個人設定（MOD が必要）</gray>\n<gray><white>--screen <id|name></white> がない場合は、見ているスクリーンが対象です。</gray>",
+    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>コマンド（/mtv = /minetv）</gray>\n<white>/mtv wand [clear]</white> <gray>- ワンドを入手；左/右クリック = ポイント 1/2</gray>\n<white>/mtv create [name]</white> <gray>- 選択範囲からスクリーンを作成</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- スクリーンを削除</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- 一覧と詳細</gray>\n<white>/mtv url <link></white> <gray>- キューを置き換えて再生</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- キュー</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- スクリーン設定</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- スクリーン管理</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- 個人設定（MOD が必要）</gray>\n<gray><white>--screen <id|name></white> がない場合は、見ているスクリーンが対象です。</gray>",
     "players-only": "<prefix> <red>このコマンドはプレイヤーのみ使用できます。",
     "wand-given": "<prefix> <green>ワンドを渡しました。左クリック：ポイント 1、右クリック：ポイント 2。",
     "created": "<prefix> <green>スクリーン <white><name></white>（<width>×<height>、向き <facing>）を作成しました！",
@@ -76,6 +78,8 @@
     "untrusted": "<prefix> <green><white><player></white> は <white><name></white> の信頼から外れました。",
     "unknown-player": "<prefix> <red>プレイヤー <white><player></white> が見つかりません。",
     "url-set": "<prefix> <green><white><name></white> のキューを置き換え、再生を開始しました。",
+    "playlist-via-mod": "<prefix> <red>プレイリストは MOD メニューから取り込みます（スクリーンを Shift+右クリック）。",
+    "multiple-videos": "<prefix> <red>このリンクは複数の動画を指しています。コマンドには 1 本の動画のリンクが必要です。",
     "queue-added": "<prefix> <green><white><name></white> のキューに追加しました。",
     "queue-removed": "<prefix> <green>項目 #<index> を削除しました。",
     "queue-moved": "<prefix> <green>項目 #<from> を位置 <to> に移動しました。",
@@ -111,6 +115,24 @@
     "specify-screen": "<prefix> <red>スクリーンを指定してください：<white>--screen <id|name></white>。",
     "not-looking": "<prefix> <red>スクリーンを見る（64 ブロック以内）か <white>--screen</white> を使ってください。",
     "reloaded": "<prefix> <green>設定と言語を再読み込みしました。"
+  },
+  "playback": {
+    "skipped": "<prefix> <yellow>「<white><title></white>」をスキップしました：<reason>",
+    "stopped": "<prefix> <yellow>「<white><title></white>」を再生できませんでした：<reason>",
+    "reasons": {
+      "resolve_failed": "この動画を読み込めませんでした",
+      "age_restricted": "この動画は年齢制限（18+）があり、ログインしないと再生できません",
+      "private": "この動画は非公開です",
+      "region_blocked": "この動画はあなたの国では視聴できません",
+      "members_only": "この動画はチャンネルメンバー限定です",
+      "unavailable": "この動画は利用できません",
+      "not_live": "このチャンネルは現在配信していません",
+      "bot_check": "サイトからボットでないことの確認を求められました。後でもう一度お試しください",
+      "nothing_playable": "再生できるストリームが見つかりません",
+      "subscribers_only": "この配信はチャンネル登録者限定です",
+      "unsupported_codec": "このストリームは MineTV がデコードできない動画コーデックを使っています",
+      "unknown": "再生エラー"
+    }
   },
   "values": {
     "enabled": "オン",

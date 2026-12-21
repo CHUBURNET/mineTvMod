@@ -175,6 +175,15 @@ public final class Messages {
         return get(has(key) ? key : "reasons.unknown", placeholders);
     }
 
+    /**
+     * @param errorKey a {@code minetv.error.*} key a mod reported, or {@code null}
+     * @return its {@code playback.reasons} text, or {@code playback.reasons.unknown}
+     */
+    public Component playbackError(String errorKey) {
+        String key = errorKey == null ? null : "playback.reasons." + errorKey.substring(errorKey.lastIndexOf('.') + 1);
+        return get(key != null && has(key) ? key : "playback.reasons.unknown");
+    }
+
     /** @return a text placeholder (inserted unparsed) */
     public static MiniText.Placeholder text(String name, Object value) {
         return new MiniText.Text(name, String.valueOf(value));

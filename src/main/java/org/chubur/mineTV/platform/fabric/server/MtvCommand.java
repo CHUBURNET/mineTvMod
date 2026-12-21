@@ -62,6 +62,7 @@ import org.chubur.mineTV.server.screen.ScreenService;
 import org.chubur.mineTV.server.selection.Selection;
 import org.chubur.mineTV.server.selection.SelectionValidator;
 import org.chubur.mineTV.server.session.PlayerSession;
+import org.chubur.mineTV.server.source.YouTubeLinks;
 
 /**
  * {@code /minetv} ({@code /mtv}) on vanilla Brigadier: a line-by-line port of the plugin's
@@ -126,7 +127,9 @@ public final class MtvCommand {
                 .executes(MtvCommand::help);
         root.then(Commands.literal("help").executes(MtvCommand::help));
 
-        root.then(Commands.literal("wand").requires(perm(Nodes.CREATE)).executes(MtvCommand::wand));
+        root.then(Commands.literal("wand").requires(perm(Nodes.CREATE)).executes(MtvCommand::wand)
+                .then(Commands.literal("clear").executes(MtvCommand::wandClear)));
+        root.then(Commands.literal("deselect").requires(perm(Nodes.CREATE)).executes(MtvCommand::wandClear));
         root.then(Commands.literal("create").requires(perm(Nodes.CREATE))
                 .executes(ctx -> create(ctx, null))
                 .then(Commands.argument("name", StringArgumentType.greedyString())
@@ -557,6 +560,17 @@ public final class MtvCommand {
         return Command.SINGLE_SUCCESS;
     }
 
+    private static int wandClear(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null) {
+            ctx.getSource().sendSystemMessage(msg(ctx.getSource()).get("cmd.players-only"));
+            return 0;
+        }
+        rt().clearSelection(player);
+        player.sendSystemMessage(msg(player).get("selection.cleared"));
+        return Command.SINGLE_SUCCESS;
+    }
+
     private static int create(CommandContext<CommandSourceStack> ctx, String name) {
         CommandSourceStack src = ctx.getSource();
         ServerPlayer player = src.getPlayer();
@@ -635,18 +649,13 @@ public final class MtvCommand {
             return false;
         }
         Screen screen = result.screen();
-        rt().selections().clear(player.getUUID());
+        rt().clearSelection(player);
         int[] size = FacingResolver.pictureSize(box, facing);
         rt().logger().info(ServerRuntime.name(player) + " created screen " + screen.name() + " (" + screen.id()
                 + ") " + size[0] + "x" + size[1] + " in " + screen.world());
         player.sendSystemMessage(msg(player).get("cmd.created", Messages.text("name", screen.name()),
                 Messages.text("width", size[0]), Messages.text("height", size[1]),
                 Messages.text("facing", msg(player).value("facing", facing))));
-        PlayerSession session = core().sessions().get(player.getUUID());
-        if (session != null && session.isModded()) {
-            core().sender().send(player.getUUID(), new S2CPacket.Selection(world, null, null, false,
-                    ReasonKeys.SEL_INCOMPLETE));
-        }
         return true;
     }
 
@@ -786,6 +795,19 @@ public final class MtvCommand {
             fail(sender, ReasonKeys.INVALID_URL);
             return;
         }
+        // Playlists are imported through the mod menu; commands take single videos only (as in the plugin).
+        switch (YouTubeLinks.classify(clean)) {
+            case PLAYLIST -> {
+                sender.sendSystemMessage(msg(sender).get("cmd.playlist-via-mod"));
+                return;
+            }
+            case MULTIPLE_VIDEOS -> {
+                sender.sendSystemMessage(msg(sender).get("cmd.multiple-videos"));
+                return;
+            }
+            case OTHER -> { }
+        }
+        clean = YouTubeLinks.withoutPlaylist(clean);
         OpResult r = core().engine().add(actor, screen, -1, List.of(PlaybackEngine.NewItem.url(clean)), replace);
         result(sender, r, replace ? "cmd.url-set" : "cmd.queue-added", Messages.text("url", clean),
                 Messages.text("name", screen.name()));

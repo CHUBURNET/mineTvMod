@@ -1,0 +1,83 @@
+# Shared YouTube link cases for /mtv url and /mtv queue add.
+# The same file is used by the MineTV plugin and by the MineTV mod's built-in server:
+# copy it byte for byte, never edit only one copy.
+#
+# Columns (tab-separated):
+#   1. expected kind: PLAYLIST (refused, playlists are imported through the mod menu),
+#      MULTIPLE_VIDEOS (refused, several videos that are not a playlist) or OTHER (accepted)
+#   2. the link as typed
+#   3. OTHER only: the link that is queued (playlist parameters removed)
+
+# Playlists without a video
+PLAYLIST	https://www.youtube.com/playlist?list=PL123
+PLAYLIST	https://youtube.com/playlist?list=PL123&si=abc
+PLAYLIST	https://m.youtube.com/playlist?list=PL123
+PLAYLIST	http://www.youtube.com/playlist/?list=PL123
+PLAYLIST	https://music.youtube.com/playlist?list=OLAK5uy_abc
+PLAYLIST	https://www.youtube.com/watch?list=PL123
+PLAYLIST	https://www.youtube.com/watch?list=PL123&index=3
+PLAYLIST	https://www.youtube.com/watch?v=&list=PL123
+PLAYLIST	https://music.youtube.com/watch?list=RDCLAK5uy_abc
+PLAYLIST	https://youtu.be/?list=PL123
+PLAYLIST	https://www.youtube.com/?list=PL123
+PLAYLIST	https://www.youtube.com/embed/videoseries?list=PL123
+PLAYLIST	https://www.youtube-nocookie.com/embed/videoseries?list=PL123
+PLAYLIST	https://www.youtube.com/embed?listType=playlist&list=PL123
+PLAYLIST	https://www.youtube.com/embed/?list=PL123
+PLAYLIST	https://music.youtube.com/browse/VLPL123
+PLAYLIST	https://WWW.YOUTUBE.COM/playlist?LIST=PL123
+
+# Several videos that are not a playlist
+MULTIPLE_VIDEOS	https://www.youtube.com/watch_videos?video_ids=aaa,bbb,ccc
+MULTIPLE_VIDEOS	https://www.youtube.com/embed?listType=search&list=cats
+MULTIPLE_VIDEOS	https://www.youtube.com/embed?listType=user_uploads&list=somechannel
+MULTIPLE_VIDEOS	https://music.youtube.com/browse/MPREb_abc
+MULTIPLE_VIDEOS	https://music.youtube.com/browse/UC123
+MULTIPLE_VIDEOS	https://music.youtube.com/channel/UC123
+MULTIPLE_VIDEOS	https://music.youtube.com/search?q=cats
+MULTIPLE_VIDEOS	https://music.youtube.com/
+MULTIPLE_VIDEOS	https://www.youtube.com/
+MULTIPLE_VIDEOS	https://www.youtube.com
+MULTIPLE_VIDEOS	https://www.youtube.com/@SomeChannel
+MULTIPLE_VIDEOS	https://www.youtube.com/@SomeChannel/videos
+MULTIPLE_VIDEOS	https://www.youtube.com/@SomeChannel/shorts
+MULTIPLE_VIDEOS	https://www.youtube.com/@SomeChannel/streams
+MULTIPLE_VIDEOS	https://www.youtube.com/@SomeChannel/playlists
+MULTIPLE_VIDEOS	https://m.youtube.com/@SomeChannel?si=abc
+MULTIPLE_VIDEOS	https://www.youtube.com/channel/UC123
+MULTIPLE_VIDEOS	https://www.youtube.com/channel/UC123/videos
+MULTIPLE_VIDEOS	https://www.youtube.com/c/SomeChannel
+MULTIPLE_VIDEOS	https://www.youtube.com/user/SomeUser
+MULTIPLE_VIDEOS	https://www.youtube.com/results?search_query=cats
+MULTIPLE_VIDEOS	https://www.youtube.com/feed/trending
+MULTIPLE_VIDEOS	https://www.youtube.com/feed/subscriptions
+MULTIPLE_VIDEOS	https://www.youtube.com/hashtag/cats
+MULTIPLE_VIDEOS	https://www.youtube.com/gaming
+
+# Single videos and streams (a playlist next to the video is dropped)
+OTHER	https://www.youtube.com/watch?v=dQw4w9WgXcQ	https://www.youtube.com/watch?v=dQw4w9WgXcQ
+OTHER	https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123	https://www.youtube.com/watch?v=dQw4w9WgXcQ
+OTHER	https://www.youtube.com/watch?list=PL123&v=dQw4w9WgXcQ&index=4	https://www.youtube.com/watch?v=dQw4w9WgXcQ
+OTHER	https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123&t=42	https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42
+OTHER	https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ&start_radio=1	https://www.youtube.com/watch?v=dQw4w9WgXcQ&start_radio=1
+OTHER	https://youtu.be/dQw4w9WgXcQ	https://youtu.be/dQw4w9WgXcQ
+OTHER	https://youtu.be/dQw4w9WgXcQ?list=PL123&t=42	https://youtu.be/dQw4w9WgXcQ?t=42
+OTHER	https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RD1#frag	https://music.youtube.com/watch?v=dQw4w9WgXcQ#frag
+OTHER	https://www.youtube.com/shorts/abcdefghijk	https://www.youtube.com/shorts/abcdefghijk
+OTHER	https://www.youtube.com/live/abcdefghijk	https://www.youtube.com/live/abcdefghijk
+OTHER	https://www.youtube.com/embed/dQw4w9WgXcQ	https://www.youtube.com/embed/dQw4w9WgXcQ
+OTHER	https://www.youtube.com/embed/dQw4w9WgXcQ?list=PL123	https://www.youtube.com/embed/dQw4w9WgXcQ
+OTHER	https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ	https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ
+OTHER	https://www.youtube.com/@SomeChannel/live	https://www.youtube.com/@SomeChannel/live
+OTHER	https://www.youtube.com/channel/UC123/live	https://www.youtube.com/channel/UC123/live
+OTHER	https://www.youtube.com/playlist	https://www.youtube.com/playlist
+
+# Not YouTube: untouched
+OTHER	https://example.com/playlist?list=PL123	https://example.com/playlist?list=PL123
+OTHER	https://example.com/watch?list=PL123	https://example.com/watch?list=PL123
+OTHER	https://example.com/watch?v=X1&list=PL123	https://example.com/watch?v=X1&list=PL123
+OTHER	https://example.com/@someone	https://example.com/@someone
+OTHER	https://notyoutube.com/playlist?list=PL123	https://notyoutube.com/playlist?list=PL123
+OTHER	https://cdn.example.com/a.m3u8?list=1	https://cdn.example.com/a.m3u8?list=1
+OTHER	https://www.twitch.tv/somechannel	https://www.twitch.tv/somechannel
+OTHER	youtube.com/playlist?list=PL123	youtube.com/playlist?list=PL123

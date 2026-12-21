@@ -3,12 +3,14 @@
   "wand": {
     "name": "<gradient:#00e5ff:#7c4dff><bold>Varinha MineTV</bold></gradient>",
     "lore1": "<gray>Clique esquerdo num bloco: ponto 1",
-    "lore2": "<gray>Clique direito num bloco: ponto 2, depois <white>/mtv create"
+    "lore2": "<gray>Clique direito num bloco: ponto 2, depois <white>/mtv create",
+    "lore3": "<gray>Shift+clique direito no ar: limpar"
   },
   "selection": {
     "pos1": "<prefix> <gray>Ponto 1: <white><x>, <y>, <z>",
     "pos2": "<prefix> <gray>Ponto 2: <white><x>, <y>, <z>",
-    "ready": "<green>Seleção <white><width>×<height></white> pronta - digite <white>/mtv create [name]"
+    "ready": "<green>Seleção <white><width>×<height></white> pronta - digite <white>/mtv create [name]",
+    "cleared": "<prefix> <gray>Seleção limpa."
   },
   "protect": {
     "denied": "<red>Este bloco faz parte de uma tela MineTV e está protegido.",
@@ -55,7 +57,7 @@
     }
   },
   "cmd": {
-    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>comandos (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>- pegar a varinha; clique esq./dir. = ponto 1/2</gray>\n<white>/mtv create [name]</white> <gray>- criar uma tela a partir da seleção</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- excluir uma tela</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- lista e detalhes</gray>\n<white>/mtv url <link></white> <gray>- substituir a fila e tocar</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- fila</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- ajustes da tela</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- gestão da tela</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- ajustes pessoais (requer o mod)</gray>\n<gray>Sem <white>--screen <id|name></white> é usada a tela para a qual você olha.</gray>",
+    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>comandos (/mtv = /minetv)</gray>\n<white>/mtv wand [clear]</white> <gray>- pegar a varinha; clique esq./dir. = ponto 1/2</gray>\n<white>/mtv create [name]</white> <gray>- criar uma tela a partir da seleção</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- excluir uma tela</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- lista e detalhes</gray>\n<white>/mtv url <link></white> <gray>- substituir a fila e tocar</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- fila</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- ajustes da tela</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- gestão da tela</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- ajustes pessoais (requer o mod)</gray>\n<gray>Sem <white>--screen <id|name></white> é usada a tela para a qual você olha.</gray>",
     "players-only": "<prefix> <red>Só jogadores podem usar este comando.",
     "wand-given": "<prefix> <green>Varinha entregue. Clique esquerdo: ponto 1, clique direito: ponto 2.",
     "created": "<prefix> <green>Tela <white><name></white> (<width>×<height>, virada para <facing>) criada!",
@@ -76,6 +78,8 @@
     "untrusted": "<prefix> <green><white><player></white> não é mais confiável em <white><name></white>.",
     "unknown-player": "<prefix> <red>Jogador <white><player></white> não encontrado.",
     "url-set": "<prefix> <green>Fila de <white><name></white> substituída, reprodução iniciada.",
+    "playlist-via-mod": "<prefix> <red>Playlists são importadas pelo menu do mod (Shift+clique direito na tela).",
+    "multiple-videos": "<prefix> <red>Este link leva a vários vídeos. Os comandos precisam do link de um único vídeo.",
     "queue-added": "<prefix> <green>Adicionado à fila de <white><name></white>.",
     "queue-removed": "<prefix> <green>Item #<index> removido.",
     "queue-moved": "<prefix> <green>Item #<from> movido para a posição <to>.",
@@ -111,6 +115,24 @@
     "specify-screen": "<prefix> <red>Indique uma tela: <white>--screen <id|name></white>.",
     "not-looking": "<prefix> <red>Olhe para uma tela (até 64 blocos) ou use <white>--screen</white>.",
     "reloaded": "<prefix> <green>Configuração e idioma recarregados."
+  },
+  "playback": {
+    "skipped": "<prefix> <yellow>“<white><title></white>” pulado: <reason>",
+    "stopped": "<prefix> <yellow>“<white><title></white>” não pôde ser reproduzido: <reason>",
+    "reasons": {
+      "resolve_failed": "Não foi possível carregar este vídeo",
+      "age_restricted": "Este vídeo tem restrição de idade (18+) e não pode ser reproduzido sem login",
+      "private": "Este vídeo é privado",
+      "region_blocked": "Este vídeo não está disponível no seu país",
+      "members_only": "Este vídeo é só para membros do canal",
+      "unavailable": "Este vídeo está indisponível",
+      "not_live": "Este canal não está ao vivo agora",
+      "bot_check": "O site pediu para confirmar que você não é um robô; tente mais tarde",
+      "nothing_playable": "Nenhum fluxo reproduzível encontrado",
+      "subscribers_only": "Esta transmissão é só para inscritos do canal",
+      "unsupported_codec": "O fluxo usa um codec de vídeo que o MineTV não consegue decodificar",
+      "unknown": "Erro de reprodução"
+    }
   },
   "values": {
     "enabled": "sim",

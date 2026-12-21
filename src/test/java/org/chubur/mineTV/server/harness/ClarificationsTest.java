@@ -529,4 +529,55 @@ class ClarificationsTest {
         assertEquals(0, s.queueIndex(), "wraps to another item");
         assertNotEquals(second, s.currentItem());
     }
+
+    // ---------------------------------------------------------------- skip notice (beta.7)
+
+    private record Failure(UUID item, String message, List<UUID> viewers, boolean skipping) {
+    }
+
+    @Test
+    void acceptedErrorTellsTheViewersOnceWithTheReportedReason() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        FakeClient viewer = server.joinModded("Viewer", 2, 64, 0);
+        Screen s = server.createWall(owner);
+        List<Failure> told = new ArrayList<>();
+        server.core().engine().onError((screen, item, message, viewers, skipping) ->
+                told.add(new Failure(item.itemId(), message, viewers, skipping)));
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(60_000, "https://a.com/1", "https://a.com/2")));
+        UUID first = s.currentItem();
+
+        // A viewer that is neither the owner nor the majority is not enough.
+        server.core().engine().reportError(UUID.randomUUID(), "Stranger", s, first, "[minetv.error.private] x");
+        assertTrue(told.isEmpty());
+
+        owner.send(C2SPacket.Report.error(s.id(), first, "[minetv.error.not_live] channel offline"));
+        assertEquals(1, told.size());
+        Failure f = told.get(0);
+        assertEquals(first, f.item());
+        assertTrue(f.skipping(), "another item follows");
+        assertTrue(f.viewers().contains(owner.uuid()) && f.viewers().contains(viewer.uuid()), "both are near");
+        assertEquals("minetv.error.not_live", org.chubur.mineTV.server.playback.PlaybackEngine.reportedKey(f.message()));
+
+        // The same failure reported again while the skip is pending says nothing new.
+        viewer.send(C2SPacket.Report.error(s.id(), first, "[minetv.error.not_live] channel offline"));
+        assertEquals(1, told.size());
+    }
+
+    @Test
+    void errorThatStopsTheScreenIsToldAsStopped() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        server.core().screens().setLoop(Actor.CONSOLE, s, LoopMode.ONE);
+        List<Failure> told = new ArrayList<>();
+        server.core().engine().onError((screen, item, message, viewers, skipping) ->
+                told.add(new Failure(item.itemId(), message, viewers, skipping)));
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(60_000, "https://a.com/1")));
+        owner.send(C2SPacket.Report.error(s.id(), s.currentItem(), "ffmpeg: 403"));
+        assertEquals(1, told.size());
+        assertTrue(!told.get(0).skipping());
+        assertNull(org.chubur.mineTV.server.playback.PlaybackEngine.reportedKey(told.get(0).message()),
+                "a plain player error has no resolver key");
+    }
 }

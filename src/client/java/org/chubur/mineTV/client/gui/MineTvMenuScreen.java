@@ -315,15 +315,15 @@ public final class MineTvMenuScreen extends Screen {
         int bw = (COLUMN - 12) / 4;
         // PROTOCOL.md §11.3: PREV restarts the current item; in LOCAL that is this player's own playback.
         boolean local = d.mode() == PlaybackMode.LOCAL;
-        w.add(gate(Button.builder(Component.translatable("minetv.menu.prev"), b -> previous())
-                .bounds(left, row(4), bw, 20).build(), local ? (hasItem ? null : MenuRules.QUEUE_EMPTY)
-                : s.queue().isEmpty() ? MenuRules.QUEUE_EMPTY : queueBlock));
+        w.add(gate(Button.builder(Component.translatable("minetv.menu.restart"), b -> previous())
+                .bounds(left, row(4), bw, 20).build(), MenuRules.restartBlock(perms, d.mode(), hasItem, live)));
         boolean playing = isPlaying(s);
         playPause = Button.builder(Component.translatable(playing ? "minetv.menu.pause" : "minetv.menu.play"),
                 b -> togglePlay()).bounds(left + bw + 4, row(4), bw, 20).build();
         w.add(gate(playPause, MenuRules.timelineBlock(perms, d.mode(), hasItem || !s.queue().isEmpty(), live, playing)));
         w.add(gate(Button.builder(Component.translatable("minetv.menu.next"), b -> control(ControlAction.NEXT))
-                .bounds(left + 2 * (bw + 4), row(4), bw, 20).build(), s.queue().isEmpty() ? MenuRules.QUEUE_EMPTY : queueBlock));
+                .bounds(left + 2 * (bw + 4), row(4), bw, 20).build(),
+                MenuRules.nextBlock(perms, s.queue().size(), item == null ? -1 : s.queue().indexOf(item), d.loop())));
         speedButton = Button.builder(speedLabel(s), b -> nextSpeed())
                 .bounds(left + 3 * (bw + 4), row(4), bw, 20).build();
         w.add(gate(speedButton, MenuRules.timelineBlock(perms, d.mode(), hasItem, live, true)));
@@ -560,10 +560,27 @@ public final class MineTvMenuScreen extends Screen {
         if (sel == null) {
             return;
         }
-        int idx = s.queue().indexOf(sel) + delta;
-        if (idx >= 0 && idx < s.queue().size()) {
-            send(C2SPacket.QueueEdit.move(screenId, sel.itemId(), idx));
+        int from = s.queue().indexOf(sel);
+        int idx = from + delta;
+        if (idx < 0 || idx >= s.queue().size()) {
+            return;
         }
+        QueueItem current = currentItem(s);
+        int currentIndex = current == null ? -1 : s.queue().indexOf(current);
+        if (!MenuRules.movesAboveCurrent(from, idx, currentIndex)) {
+            send(C2SPacket.QueueEdit.move(screenId, sel.itemId(), idx));
+            return;
+        }
+        // Above the current item it would only play after the whole queue: offer to play it now.
+        UUID itemId = sel.itemId();
+        minecraft.gui.setScreen(new ConfirmScreen(yes -> {
+            if (yes) {
+                send(C2SPacket.QueueEdit.move(screenId, itemId, idx));
+                send(C2SPacket.Control.jumpTo(screenId, idx));
+            }
+            minecraft.gui.setScreen(this);
+        }, Component.translatable("minetv.menu.play_now_move.title"),
+                Component.translatable("minetv.menu.play_now_move.message")));
     }
 
     private void jump() {

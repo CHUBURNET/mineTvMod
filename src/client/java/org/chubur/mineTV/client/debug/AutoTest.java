@@ -66,6 +66,10 @@ public final class AutoTest {
     private final boolean protect = Boolean.getBoolean("minetv.autotest.protect");
     private final int replaceEvery = Integer.getInteger("minetv.autotest.replace", 0);
     private final String replaceUrl = System.getProperty("minetv.autotest.replaceUrl", "");
+    private final boolean occlude = Boolean.getBoolean("minetv.autotest.occlude");
+    private int occludeStep;
+    private Direction look = Direction.NORTH;
+    private BlockPos feet = BlockPos.ZERO;
     private int replaces;
     private boolean protectDone;
     private double tourAt;
@@ -130,6 +134,9 @@ public final class AutoTest {
             String next = (replaces & 1) == 1 && !replaceUrl.isBlank() ? replaceUrl : url;
             runOnServer(mc, "mtv url " + next + " --screen autotest");
             LOG.info("Auto-test replace #{}: {}", replaces, next);
+        }
+        if (viaServer && occlude) {
+            occlusionTour(mc, elapsed);
         }
         if (tourStep >= 0 && elapsed >= tourAt) {
             menuTour(mc, elapsed);
@@ -451,6 +458,93 @@ public final class AutoTest {
         });
     }
 
+    /**
+     * Depth check of the screen (beta.7): blocks right in front of the picture and flush beside it, then
+     * screenshots straight on, at a grazing angle nearby and at a grazing angle from afar. The picture must stay
+     * hidden behind the blocks in front, and the blocks beside it must not flicker.
+     */
+    private void occlusionTour(Minecraft mc, double elapsed) {
+        double[] at = {4, 5.5, 6, 7.5, 8, 9.5, 10, 11.5};
+        if (occludeStep >= at.length || elapsed < at[occludeStep]) {
+            return;
+        }
+        Direction side = look.getClockWise();
+        BlockPos centre = feet.relative(look, 6);
+        switch (occludeStep) {
+            case 0 -> onServerLevel(mc, level -> {
+                BlockPos front = centre.relative(look.getOpposite());
+                for (int y = 0; y <= 4; y++) {
+                    // flush against the face: a stone column and a fence column in front of the picture
+                    level.setBlockAndUpdate(front.relative(side, -2).above(y),
+                            net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                    level.setBlockAndUpdate(front.relative(side, 1).above(y),
+                            net.minecraft.world.level.block.Blocks.OAK_FENCE.defaultBlockState());
+                    // flush beside it, in the plane of the picture
+                    int[] b = box;
+                    boolean alongZ = b[0] == b[3];
+                    BlockPos low = alongZ ? new BlockPos(b[0], b[1] + y, b[2] - 1) : new BlockPos(b[0] - 1, b[1] + y, b[2]);
+                    BlockPos high = alongZ ? new BlockPos(b[0], b[1] + y, b[5] + 1) : new BlockPos(b[3] + 1, b[1] + y, b[2]);
+                    level.setBlockAndUpdate(low, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                    level.setBlockAndUpdate(high, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                }
+                // tinted glass in front of the picture, and two entities standing right against it
+                level.setBlockAndUpdate(front.relative(side, 2).above(2),
+                        net.minecraft.world.level.block.Blocks.STAINED_GLASS.red().defaultBlockState());
+                var server = level.getServer();
+                for (int k : new int[] {-1, 3}) {
+                    BlockPos e = front.relative(side, k);
+                    server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),
+                            (k < 0 ? "summon minecraft:armor_stand " : "summon minecraft:villager ")
+                                    + (e.getX() + 0.5) + " " + e.getY() + " " + (e.getZ() + 0.5)
+                                    + (k < 0 ? "" : " {NoAI:1b,Silent:1b}"));
+                }
+                LOG.info("Auto-test occlusion: blocks and entities placed in front of and beside the screen");
+            });
+            case 1 -> shot(mc, "minetv-occlude-1-front.png");
+            case 2 -> viewFrom(mc, feet.relative(look, 3).relative(side, -10), centre);
+            case 3 -> shot(mc, "minetv-occlude-2-grazing.png");
+            case 4 -> viewFrom(mc, feet.relative(look, 5).relative(side, -28), centre);
+            case 5 -> shot(mc, "minetv-occlude-3-far.png");
+            case 6 -> viewFrom(mc, feet.relative(look, -50), centre);
+            case 7 -> shot(mc, "minetv-occlude-4-far-front.png");
+            default -> { }
+        }
+        occludeStep++;
+    }
+
+    /** Puts the player at {@code pos} (feet) looking at the middle of the screen block {@code target}. */
+    private static void viewFrom(Minecraft mc, BlockPos pos, BlockPos target) {
+        double x = pos.getX() + 0.5;
+        double y = pos.getY();
+        double z = pos.getZ() + 0.5;
+        double dx = target.getX() + 0.5 - x;
+        double dy = target.getY() + 2.5 - (y + mc.player.getEyeHeight());
+        double dz = target.getZ() + 0.5 - z;
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+        // The server moves the player (a client-side jump of many blocks is refused as moving too quickly).
+        onServerLevel(mc, level -> {
+            net.minecraft.server.level.ServerPlayer sp = level.getServer().getPlayerList().getPlayer(mc.player.getUUID());
+            if (sp != null) {
+                sp.connection.teleport(x, y, z, yaw, pitch);
+            }
+        });
+    }
+
+    private static void onServerLevel(Minecraft mc, java.util.function.Consumer<net.minecraft.server.level.ServerLevel> task) {
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+        UUID player = mc.player.getUUID();
+        if (server == null) {
+            return;
+        }
+        server.execute(() -> {
+            net.minecraft.server.level.ServerPlayer sp = server.getPlayerList().getPlayer(player);
+            if (sp != null) {
+                task.accept(sp.level());
+            }
+        });
+    }
+
     /** Runs a command as the player on the integrated server. */
     private static void runOnServer(Minecraft mc, String command) {
         net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
@@ -467,8 +561,8 @@ public final class AutoTest {
     }
 
     private PlaybackTarget place(Minecraft mc) {
-        Direction look = mc.player.getDirection();
-        BlockPos feet = mc.player.blockPosition();
+        look = mc.player.getDirection();
+        feet = mc.player.blockPosition();
         mc.player.setYRot(look.toYRot()); // face the wall squarely so the screenshots show the whole picture
         mc.player.setXRot(0);
         // Screen plane 6 blocks ahead, 8 wide and 5 high, its picture facing the player.

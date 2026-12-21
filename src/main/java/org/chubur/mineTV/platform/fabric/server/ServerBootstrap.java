@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -16,6 +17,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.HitResult;
 import org.chubur.mineTV.platform.fabric.MineTvPayload;
 import org.chubur.mineTV.protocol.packet.S2CPacket;
 import org.chubur.mineTV.server.config.ServerConfig;
@@ -94,6 +96,7 @@ public final class ServerBootstrap {
                 wandClick(player, level, hand, pos, true));
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 wandClick(player, level, hand, hit.getBlockPos(), false));
+        UseItemCallback.EVENT.register(ServerBootstrap::wandClearClick);
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
                 beforeBreak(level, player, pos));
 
@@ -151,6 +154,29 @@ public final class ServerBootstrap {
             }
         }
         return result;
+    }
+
+    /**
+     * Shift + right click into the air with the wand clears the selection. A left click into the air never
+     * reaches the server, and a right click on a block sets point 2, so only a click with no block in reach
+     * clears.
+     */
+    private static InteractionResult wandClearClick(Player p, Level level, InteractionHand hand) {
+        ServerRuntime r = runtime;
+        if (r == null || level.isClientSide() || hand != InteractionHand.MAIN_HAND
+                || !(p instanceof ServerPlayer player) || !player.isShiftKeyDown()) {
+            return InteractionResult.PASS;
+        }
+        if (!r.wand().isWand(player.getMainHandItem()) || !r.permissions().has(player, Nodes.CREATE)) {
+            return InteractionResult.PASS;
+        }
+        if (player.pick(player.blockInteractionRange(), 1.0f, false).getType() != HitResult.Type.MISS) {
+            return InteractionResult.PASS;
+        }
+        if (r.clearSelection(player)) {
+            player.sendSystemMessage(r.messages().of(player).get("selection.cleared"), true);
+        }
+        return InteractionResult.PASS;
     }
 
     // ================================================================== protection (plugin onBreak)

@@ -3,12 +3,14 @@
   "wand": {
     "name": "<gradient:#00e5ff:#7c4dff><bold>Baguette MineTV</bold></gradient>",
     "lore1": "<gray>Clic gauche sur un bloc : point 1",
-    "lore2": "<gray>Clic droit sur un bloc : point 2, puis <white>/mtv create"
+    "lore2": "<gray>Clic droit sur un bloc : point 2, puis <white>/mtv create",
+    "lore3": "<gray>Maj+clic droit dans le vide : effacer"
   },
   "selection": {
     "pos1": "<prefix> <gray>Point 1 : <white><x>, <y>, <z>",
     "pos2": "<prefix> <gray>Point 2 : <white><x>, <y>, <z>",
-    "ready": "<green>Sélection <white><width>×<height></white> prête - tapez <white>/mtv create [name]"
+    "ready": "<green>Sélection <white><width>×<height></white> prête - tapez <white>/mtv create [name]",
+    "cleared": "<prefix> <gray>Sélection effacée."
   },
   "protect": {
     "denied": "<red>Ce bloc fait partie d'un écran MineTV et est protégé.",
@@ -55,7 +57,7 @@
     }
   },
   "cmd": {
-    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>commandes (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>- obtenir la baguette ; clic gauche/droit = point 1/2</gray>\n<white>/mtv create [name]</white> <gray>- créer un écran depuis la sélection</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- supprimer un écran</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- liste et détails</gray>\n<white>/mtv url <link></white> <gray>- remplacer la file et lire</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- file</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- réglages de l'écran</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- gestion de l'écran</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- réglages personnels (mod requis)</gray>\n<gray>Sans <white>--screen <id|name></white>, l'écran regardé est utilisé.</gray>",
+    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>commandes (/mtv = /minetv)</gray>\n<white>/mtv wand [clear]</white> <gray>- obtenir la baguette ; clic gauche/droit = point 1/2</gray>\n<white>/mtv create [name]</white> <gray>- créer un écran depuis la sélection</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- supprimer un écran</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- liste et détails</gray>\n<white>/mtv url <link></white> <gray>- remplacer la file et lire</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- file</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- réglages de l'écran</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- gestion de l'écran</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- réglages personnels (mod requis)</gray>\n<gray>Sans <white>--screen <id|name></white>, l'écran regardé est utilisé.</gray>",
     "players-only": "<prefix> <red>Seuls les joueurs peuvent utiliser cette commande.",
     "wand-given": "<prefix> <green>Baguette donnée. Clic gauche : point 1, clic droit : point 2.",
     "created": "<prefix> <green>Écran <white><name></white> (<width>×<height>, orienté <facing>) créé !",
@@ -76,6 +78,8 @@
     "untrusted": "<prefix> <green><white><player></white> n'est plus de confiance sur <white><name></white>.",
     "unknown-player": "<prefix> <red>Joueur <white><player></white> introuvable.",
     "url-set": "<prefix> <green>File de <white><name></white> remplacée, lecture lancée.",
+    "playlist-via-mod": "<prefix> <red>Les playlists s'importent via le menu du mod (Maj+clic droit sur l'écran).",
+    "multiple-videos": "<prefix> <red>Ce lien mène à plusieurs vidéos. Les commandes attendent le lien d'une seule vidéo.",
     "queue-added": "<prefix> <green>Ajouté à la file de <white><name></white>.",
     "queue-removed": "<prefix> <green>Élément #<index> retiré.",
     "queue-moved": "<prefix> <green>Élément #<from> déplacé en position <to>.",
@@ -111,6 +115,24 @@
     "specify-screen": "<prefix> <red>Indiquez un écran : <white>--screen <id|name></white>.",
     "not-looking": "<prefix> <red>Regardez un écran (à 64 blocs max) ou utilisez <white>--screen</white>.",
     "reloaded": "<prefix> <green>Configuration et langue rechargées."
+  },
+  "playback": {
+    "skipped": "<prefix> <yellow>« <white><title></white> » ignorée : <reason>",
+    "stopped": "<prefix> <yellow>« <white><title></white> » n'a pas pu être lue : <reason>",
+    "reasons": {
+      "resolve_failed": "Impossible de charger cette vidéo",
+      "age_restricted": "Cette vidéo est soumise à une limite d'âge (18+) et ne peut pas être lue sans connexion",
+      "private": "Cette vidéo est privée",
+      "region_blocked": "Cette vidéo n'est pas disponible dans votre pays",
+      "members_only": "Cette vidéo est réservée aux membres de la chaîne",
+      "unavailable": "Cette vidéo n'est pas disponible",
+      "not_live": "Cette chaîne n'est pas en direct pour le moment",
+      "bot_check": "Le site demande de confirmer que vous n'êtes pas un robot ; réessayez plus tard",
+      "nothing_playable": "Aucun flux lisible trouvé",
+      "subscribers_only": "Ce direct est réservé aux abonnés de la chaîne",
+      "unsupported_codec": "Le flux utilise un codec vidéo que MineTV ne sait pas décoder",
+      "unknown": "Erreur de lecture"
+    }
   },
   "values": {
     "enabled": "oui",

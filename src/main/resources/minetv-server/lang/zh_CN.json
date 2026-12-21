@@ -3,12 +3,14 @@
   "wand": {
     "name": "<gradient:#00e5ff:#7c4dff><bold>MineTV 魔杖</bold></gradient>",
     "lore1": "<gray>左键方块：点 1",
-    "lore2": "<gray>右键方块：点 2，然后 <white>/mtv create"
+    "lore2": "<gray>右键方块：点 2，然后 <white>/mtv create",
+    "lore3": "<gray>对空气 Shift+右键：清除"
   },
   "selection": {
     "pos1": "<prefix> <gray>点 1：<white><x>, <y>, <z>",
     "pos2": "<prefix> <gray>点 2：<white><x>, <y>, <z>",
-    "ready": "<green>选区 <white><width>×<height></white> 已就绪 - 输入 <white>/mtv create [name]"
+    "ready": "<green>选区 <white><width>×<height></white> 已就绪 - 输入 <white>/mtv create [name]",
+    "cleared": "<prefix> <gray>已清除选区。"
   },
   "protect": {
     "denied": "<red>该方块属于 MineTV 屏幕，受到保护。",
@@ -55,7 +57,7 @@
     }
   },
   "cmd": {
-    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>命令（/mtv = /minetv）</gray>\n<white>/mtv wand</white> <gray>- 获取魔杖；左/右键 = 点 1/2</gray>\n<white>/mtv create [name]</white> <gray>- 用选区创建屏幕</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- 删除屏幕</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- 列表与详情</gray>\n<white>/mtv url <link></white> <gray>- 替换队列并播放</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- 队列</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- 屏幕设置</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- 屏幕管理</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- 个人设置（需要模组）</gray>\n<gray>未指定 <white>--screen <id|name></white> 时使用你正在看的屏幕。</gray>",
+    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>命令（/mtv = /minetv）</gray>\n<white>/mtv wand [clear]</white> <gray>- 获取魔杖；左/右键 = 点 1/2</gray>\n<white>/mtv create [name]</white> <gray>- 用选区创建屏幕</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- 删除屏幕</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- 列表与详情</gray>\n<white>/mtv url <link></white> <gray>- 替换队列并播放</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- 队列</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- 屏幕设置</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- 屏幕管理</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- 个人设置（需要模组）</gray>\n<gray>未指定 <white>--screen <id|name></white> 时使用你正在看的屏幕。</gray>",
     "players-only": "<prefix> <red>只有玩家可以使用此命令。",
     "wand-given": "<prefix> <green>已获得魔杖。左键：点 1，右键：点 2。",
     "created": "<prefix> <green>屏幕 <white><name></white>（<width>×<height>，朝向 <facing>）已创建！",
@@ -76,6 +78,8 @@
     "untrusted": "<prefix> <green><white><player></white> 不再被 <white><name></white> 信任。",
     "unknown-player": "<prefix> <red>未找到玩家 <white><player></white>。",
     "url-set": "<prefix> <green><white><name></white> 的队列已替换，开始播放。",
+    "playlist-via-mod": "<prefix> <red>播放列表请通过模组菜单导入（Shift+右键屏幕）。",
+    "multiple-videos": "<prefix> <red>该链接指向多个视频。命令需要单个视频的链接。",
     "queue-added": "<prefix> <green>已加入 <white><name></white> 的队列。",
     "queue-removed": "<prefix> <green>已移除第 #<index> 项。",
     "queue-moved": "<prefix> <green>第 #<from> 项已移到位置 <to>。",
@@ -111,6 +115,24 @@
     "specify-screen": "<prefix> <red>请指定屏幕：<white>--screen <id|name></white>。",
     "not-looking": "<prefix> <red>请看向屏幕（64 格内）或使用 <white>--screen</white>。",
     "reloaded": "<prefix> <green>配置和语言已重新加载。"
+  },
+  "playback": {
+    "skipped": "<prefix> <yellow>已跳过“<white><title></white>”：<reason>",
+    "stopped": "<prefix> <yellow>无法播放“<white><title></white>”：<reason>",
+    "reasons": {
+      "resolve_failed": "无法加载此视频",
+      "age_restricted": "此视频有年龄限制（18+），不登录无法播放",
+      "private": "这是私享视频",
+      "region_blocked": "此视频在你所在的国家/地区不可用",
+      "members_only": "此视频仅限频道会员观看",
+      "unavailable": "此视频不可用",
+      "not_live": "该频道当前未在直播",
+      "bot_check": "网站要求确认你不是机器人；请稍后再试",
+      "nothing_playable": "找不到可播放的流",
+      "subscribers_only": "此直播仅限频道订阅者观看",
+      "unsupported_codec": "该流使用了 MineTV 无法解码的视频编码",
+      "unknown": "播放错误"
+    }
   },
   "values": {
     "enabled": "开",

@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.chubur.mineTV.media.resolve.ResolvedMedia;
 import org.chubur.mineTV.protocol.Bits;
 import org.chubur.mineTV.protocol.data.QueueItem;
+import org.chubur.mineTV.protocol.type.LoopMode;
 import org.chubur.mineTV.protocol.type.PlaybackMode;
 import org.chubur.mineTV.protocol.type.SourceType;
 import org.chubur.mineTV.server.source.SourceDetector;
@@ -26,6 +27,10 @@ public final class MenuRules {
     public static final String LIVE = "minetv.denied.live";
     public static final String NOTHING_PLAYING = "minetv.denied.nothing_playing";
     public static final String QUEUE_EMPTY = "minetv.denied.queue_empty";
+    /** "From start" on a live stream: it has no beginning to go back to. */
+    public static final String RESTART_LIVE = "minetv.menu.restart.live";
+    /** "Next" on the only item left with the loop off: the screen would just stop. */
+    public static final String NEXT_LAST = "minetv.menu.next.last";
 
     private MenuRules() {
     }
@@ -58,6 +63,55 @@ public final class MenuRules {
     /** @return null when the queue may be edited (add, remove, move, clear, jump, next, prev), else the reason */
     public static String queueBlock(int permissions) {
         return (permissions & Bits.CAN_EDIT_QUEUE) != 0 ? null : NO_PERMISSION;
+    }
+
+    /**
+     * "From start" (PREV, PROTOCOL.md §11.3: there is no history, it always restarts the current item).
+     *
+     * @param hasItem whether an item is current
+     * @param live    whether the current item is live
+     * @return null when allowed, else the reason key
+     */
+    public static String restartBlock(int permissions, PlaybackMode mode, boolean hasItem, boolean live) {
+        if (!hasItem) {
+            return NOTHING_PLAYING;
+        }
+        if (live) {
+            return RESTART_LIVE;
+        }
+        return mode == PlaybackMode.LOCAL ? null : queueBlock(permissions);
+    }
+
+    /**
+     * "Next" (NEXT, PROTOCOL.md §11.3): the current item leaves the queue (or goes to its end with
+     * {@code ALL}) and the item after it plays, wrapping to the first. With the loop off and nothing else in
+     * the queue it would only stop the screen, so it is disabled.
+     *
+     * @param queueSize    queue length
+     * @param currentIndex index of the current item, -1 when none
+     * @return null when allowed, else the reason key
+     */
+    public static String nextBlock(int permissions, int queueSize, int currentIndex, LoopMode loop) {
+        if (queueSize == 0) {
+            return QUEUE_EMPTY;
+        }
+        String denied = queueBlock(permissions);
+        if (denied != null) {
+            return denied;
+        }
+        return currentIndex >= 0 && queueSize == 1 && loop != LoopMode.ALL ? NEXT_LAST : null;
+    }
+
+    /**
+     * Whether moving a queue item puts it above the current one, where it would only play after the rest of
+     * the queue: the menu offers to play it right away instead.
+     *
+     * @param from         the item's index before the move
+     * @param to           its index after the move
+     * @param currentIndex index of the current item, -1 when none
+     */
+    public static boolean movesAboveCurrent(int from, int to, int currentIndex) {
+        return currentIndex >= 0 && from > currentIndex && to <= currentIndex;
     }
 
     /** @return null when the screen settings may be changed, else the reason */

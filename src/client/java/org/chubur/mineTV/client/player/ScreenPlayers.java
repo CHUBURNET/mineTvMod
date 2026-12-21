@@ -239,6 +239,11 @@ public final class ScreenPlayers {
     private final Map<String, Long> chosenLiveLatency = new HashMap<>();
     /** adaptive "auto" quality per screen; it outlives one item, a slow connection stays slow */
     private final Map<UUID, AdaptiveQuality> adaptive = new HashMap<>();
+    /**
+     * The error this client reported per screen: once the server turns the screen to ERROR the playback
+     * is released, and the overlay keeps showing the specific reason instead of the generic one.
+     */
+    private final Map<UUID, ItemError> reportedErrors = new HashMap<>();
     private Consumer<C2SPacket> reporter = p -> { };
     private Consumer<String> notifier = key -> { };
     private boolean warnedUnavailable;
@@ -293,6 +298,10 @@ public final class ScreenPlayers {
                 it.remove();
             }
         }
+        reportedErrors.entrySet().removeIf(e -> {
+            PlaybackTarget t = latest.get(e.getKey());
+            return t == null || !t.itemId().equals(e.getValue().itemId());
+        });
         localStates.entrySet().removeIf(e -> {
             PlaybackTarget t = latest.get(e.getKey());
             return t != null && (t.mode() != PlaybackMode.LOCAL || !t.itemId().equals(e.getValue().itemId));
@@ -457,6 +466,8 @@ public final class ScreenPlayers {
         if (mp.state() == MediaPlayer.State.FAILED && !p.errorReported) {
             p.errorReported = true;
             String msg = mp.error() == null ? "playback failed" : mp.error();
+            reportedErrors.put(t.screenId(), new ItemError(t.itemId(), "minetv.overlay.error",
+                    mp.error() == null ? "" : mp.error()));
             report(t, C2SPacket.Report.error(t.screenId(), t.itemId(),
                     msg.length() > 256 ? msg.substring(0, 256) : msg));
         }
@@ -484,6 +495,7 @@ public final class ScreenPlayers {
         if (p.errorKey != null && !p.errorReported) {
             p.errorReported = true;
             String msg = "[" + p.errorKey + "] " + p.errorDetail;
+            reportedErrors.put(t.screenId(), new ItemError(t.itemId(), p.errorKey, p.errorDetail));
             report(t, C2SPacket.Report.error(t.screenId(), t.itemId(), msg.length() > 256 ? msg.substring(0, 256) : msg));
         }
     }
@@ -1502,8 +1514,27 @@ public final class ScreenPlayers {
         }
     }
 
+    /** An error this client reported for an item: its translation key and the technical detail. */
+    private record ItemError(UUID itemId, String key, String detail) {
+    }
+
+    private static List<Component> errorLines(String key, String detail) {
+        if (detail.isEmpty()) {
+            return List.of(Component.translatable(key));
+        }
+        return List.of(Component.translatable(key),
+                Component.literal(detail.length() > 80 ? detail.substring(0, 80) + "…" : detail));
+    }
+
     private List<Component> overlayFor(PlaybackTarget t, @Nullable Playback p, long now) {
         if (t.state() == PlayState.ERROR) {
+            ItemError own = reportedErrors.get(t.screenId());
+            if (own != null && own.itemId().equals(t.itemId())) {
+                return errorLines(own.key(), own.detail());
+            }
+            if (p != null && p.errorKey != null) {
+                return errorLines(p.errorKey, p.errorDetail);
+            }
             return List.of(Component.translatable("minetv.overlay.server_error"));
         }
         if (t.activity().reason() == ActivityPlanner.Reason.OVER_LIMIT) {
@@ -1514,18 +1545,14 @@ public final class ScreenPlayers {
             return NativeFfmpeg.done() ? List.of() : List.of(Component.translatable("minetv.overlay.loading"));
         }
         if (p.errorKey != null) {
-            String d = p.errorDetail;
-            return List.of(Component.translatable(p.errorKey),
-                    Component.literal(d.length() > 80 ? d.substring(0, 80) + "…" : d));
+            return errorLines(p.errorKey, p.errorDetail);
         }
         MediaPlayer mp = p.player;
         if (mp == null) {
             return List.of(Component.translatable("minetv.overlay.loading"));
         }
         if (mp.state() == MediaPlayer.State.FAILED) {
-            String e = mp.error() == null ? "" : mp.error();
-            return List.of(Component.translatable("minetv.overlay.error"),
-                    Component.literal(e.length() > 80 ? e.substring(0, 80) + "…" : e));
+            return errorLines("minetv.overlay.error", mp.error() == null ? "" : mp.error());
         }
         if (noPicture(t, p, mp, now)) {
             return List.of(Component.translatable(p.live ? "minetv.overlay.no_picture_live"
@@ -1595,7 +1622,9 @@ public final class ScreenPlayers {
                 t.state(), t.revision(), t.speed(), t.activity().activity(),
                 t.activity().reason() == ActivityPlanner.Reason.NONE ? "" : " (" + t.activity().reason() + ")"));
         if (p == null || p.player == null) {
+            ItemError own = reportedErrors.get(screenId);
             out.add(t.state() == PlayState.ERROR ? "server: playback error"
+                    + (own != null && own.itemId().equals(t.itemId()) ? " (" + own.key() + " " + own.detail() + ")" : "")
                     : p != null && p.errorKey != null ? "resolve error: " + p.errorKey + " " + p.errorDetail
                     : p != null ? "resolving…" : "player: not running");
             return out;
@@ -1749,6 +1778,7 @@ public final class ScreenPlayers {
         latest.clear();
         localStates.clear();
         adaptive.clear(); // a new server, maybe a new connection
+        reportedErrors.clear();
         warnedUnavailable = false;
     }
 }

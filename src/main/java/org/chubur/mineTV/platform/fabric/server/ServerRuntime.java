@@ -29,6 +29,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
 import org.chubur.mineTV.platform.fabric.MineTvPayload;
 import org.chubur.mineTV.protocol.Protocol;
+import org.chubur.mineTV.protocol.data.QueueItem;
 import org.chubur.mineTV.server.command.ConfirmationManager;
 import org.chubur.mineTV.server.config.ServerConfig;
 import org.chubur.mineTV.server.config.ServerConfigLoader;
@@ -37,6 +38,7 @@ import org.chubur.mineTV.server.core.MineTVCore;
 import org.chubur.mineTV.server.core.ScreenPersistence;
 import org.chubur.mineTV.server.net.PacketHandler;
 import org.chubur.mineTV.server.permission.Nodes;
+import org.chubur.mineTV.server.playback.PlaybackEngine;
 import org.chubur.mineTV.server.screen.Screen;
 import org.chubur.mineTV.server.selection.SelectionManager;
 import org.chubur.mineTV.server.session.ModState;
@@ -102,6 +104,8 @@ public final class ServerRuntime {
         storage.attach(core.registry());
         this.confirmations = new ConfirmationManager(core::now);
         this.wand = new WandService(core::config, () -> messages);
+        core.engine().onError((screen, item, message, viewers, skipping) ->
+                server.execute(() -> notifyError(item, message, viewers, skipping)));
         core.packets().listener(new PacketHandler.Listener() {
             @Override
             public void onModded(PlayerSession session) {
@@ -232,6 +236,25 @@ public final class ServerRuntime {
         core.sessions().close(player);
         selections.clear(player);
         confirmations.clear(player);
+    }
+
+    /**
+     * Forgets a player's wand selection and removes its outline from their mod.
+     *
+     * @param player the player
+     * @return whether there was anything selected
+     */
+    public boolean clearSelection(ServerPlayer player) {
+        org.chubur.mineTV.server.selection.Selection previous = selections.get(player.getUUID());
+        boolean had = previous.pos1() != null || previous.pos2() != null;
+        selections.clear(player.getUUID());
+        PlayerSession session = core.sessions().get(player.getUUID());
+        if (session != null && session.isModded()) {
+            core.sender().send(player.getUUID(), new org.chubur.mineTV.protocol.packet.S2CPacket.Selection(
+                    worldKey(player.level()), null, null, false,
+                    org.chubur.mineTV.server.core.ReasonKeys.SEL_INCOMPLETE));
+        }
+        return had;
     }
 
     /** Re-evaluates tracking one tick later (respawn; the plugin waits one tick for teleports too). */
@@ -367,6 +390,25 @@ public final class ServerRuntime {
     /** Sends a chat message to a player. */
     public void tell(ServerPlayer player, Component message) {
         player.sendSystemMessage(message);
+    }
+
+    /**
+     * Tells the players around a screen why its video was skipped or stopped (the error a viewer's mod
+     * reported, translated for each of them).
+     */
+    private void notifyError(QueueItem item, String message, List<UUID> viewers, boolean skipping) {
+        String title = item.title().isEmpty() ? item.url() : item.title();
+        String shown = title.length() > 64 ? title.substring(0, 61) + "..." : title;
+        String key = PlaybackEngine.reportedKey(message);
+        for (UUID uuid : viewers) {
+            ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+            if (player == null) {
+                continue;
+            }
+            Messages m = messages.of(player);
+            tell(player, m.get(skipping ? "playback.skipped" : "playback.stopped", Messages.text("title", shown),
+                    Messages.component("reason", m.playbackError(key))));
+        }
     }
 
     /** Tells the owner (if online) that someone else deleted their screen. */

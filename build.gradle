@@ -17,7 +17,7 @@ def autoTestArgs = { run ->
         run.vmArg "-Dminetv.autotest=${media}"
         ["minetv.autotest.seconds", "minetv.autotest.shot", "minetv.autotest.gain", "minetv.autotest.start",
                 "minetv.autotest.server", "minetv.autotest.debug", "minetv.autotest.menu", "minetv.autotest.subs",
-                "minetv.autotest.quality", "minetv.autotest.rapid", "minetv.autotest.protect", "minetv.autotest.replace", "minetv.autotest.replaceUrl"].each { key ->
+                "minetv.autotest.quality", "minetv.autotest.rapid", "minetv.autotest.protect", "minetv.autotest.replace", "minetv.autotest.replaceUrl", "minetv.autotest.occlude"].each { key ->
             def value = System.getProperty(key)
             if (value) {
                 run.vmArg "-D${key}=${value}"

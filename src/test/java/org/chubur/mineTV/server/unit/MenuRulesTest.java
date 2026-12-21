@@ -106,4 +106,41 @@ class MenuRulesTest {
         assertFalse(PersonalSettings.apply(e, ClientSettingKey.AUDIO_TRACK, "русский"));
         assertFalse(PersonalSettings.apply(e, ClientSettingKey.LOCAL_PLAY, ""));
     }
+
+    @Test
+    void fromStartNeedsACurrentItemThatIsNotLive() {
+        assertEquals(MenuRules.NOTHING_PLAYING, MenuRules.restartBlock(Bits.ALL, PlaybackMode.SHARED, false, false));
+        assertEquals(MenuRules.NOTHING_PLAYING, MenuRules.restartBlock(0, PlaybackMode.LOCAL, false, false));
+        assertEquals(MenuRules.RESTART_LIVE, MenuRules.restartBlock(Bits.ALL, PlaybackMode.SHARED, true, true));
+        assertNull(MenuRules.restartBlock(Bits.CAN_EDIT_QUEUE, PlaybackMode.SHARED, true, false));
+        assertEquals(MenuRules.NO_PERMISSION, MenuRules.restartBlock(0, PlaybackMode.SHARED, true, false));
+        // LOCAL restarts the player's own playback: no permission needed.
+        assertNull(MenuRules.restartBlock(0, PlaybackMode.LOCAL, true, false));
+    }
+
+    @Test
+    void nextIsDisabledWhenItWouldOnlyStopTheScreen() {
+        int edit = Bits.CAN_EDIT_QUEUE;
+        assertEquals(MenuRules.QUEUE_EMPTY, MenuRules.nextBlock(edit, 0, -1, org.chubur.mineTV.protocol.type.LoopMode.NONE));
+        // The only item, loop off (ONE counts as off for NEXT): nothing to go to.
+        assertEquals(MenuRules.NEXT_LAST, MenuRules.nextBlock(edit, 1, 0, org.chubur.mineTV.protocol.type.LoopMode.NONE));
+        assertEquals(MenuRules.NEXT_LAST, MenuRules.nextBlock(edit, 1, 0, org.chubur.mineTV.protocol.type.LoopMode.ONE));
+        // Loop ALL plays it again; more items: the next one (wrapping to the first).
+        assertNull(MenuRules.nextBlock(edit, 1, 0, org.chubur.mineTV.protocol.type.LoopMode.ALL));
+        assertNull(MenuRules.nextBlock(edit, 3, 2, org.chubur.mineTV.protocol.type.LoopMode.NONE));
+        assertNull(MenuRules.nextBlock(edit, 3, 0, org.chubur.mineTV.protocol.type.LoopMode.NONE));
+        // Nothing current yet: NEXT starts the queue.
+        assertNull(MenuRules.nextBlock(edit, 1, -1, org.chubur.mineTV.protocol.type.LoopMode.NONE));
+        assertEquals(MenuRules.NO_PERMISSION, MenuRules.nextBlock(0, 3, 0, org.chubur.mineTV.protocol.type.LoopMode.NONE));
+    }
+
+    @Test
+    void movingAnItemAboveTheCurrentOneAsksToPlayItNow() {
+        assertTrue(MenuRules.movesAboveCurrent(1, 0, 0), "right below the current item, moved up");
+        assertTrue(MenuRules.movesAboveCurrent(3, 2, 2));
+        assertFalse(MenuRules.movesAboveCurrent(3, 2, 1), "still below the current item");
+        assertFalse(MenuRules.movesAboveCurrent(0, 1, 2), "already above it");
+        assertFalse(MenuRules.movesAboveCurrent(1, 0, 1), "the current item itself");
+        assertFalse(MenuRules.movesAboveCurrent(1, 0, -1), "nothing is playing");
+    }
 }

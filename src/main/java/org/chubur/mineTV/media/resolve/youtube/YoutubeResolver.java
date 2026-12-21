@@ -15,6 +15,7 @@ import org.chubur.mineTV.media.resolve.ResolvedMedia.PlaylistEntry;
 import org.chubur.mineTV.media.resolve.ResolvedMedia.SubtitleTrack;
 import org.chubur.mineTV.media.resolve.ResolvedMedia.VideoVariant;
 import org.chubur.mineTV.protocol.type.SourceType;
+import org.chubur.mineTV.server.source.YouTubeLinks;
 import org.schabi.newpipe.extractor.ListExtractor;
 import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.extractor.Page;
@@ -59,16 +60,12 @@ public final class YoutubeResolver {
         }
     }
 
-    /** @return whether {@code url} is a playlist page (and not a video inside a playlist) */
+    /**
+     * @return whether {@code url} is a playlist (and not a video inside a playlist), in any of the forms
+     *         {@link YouTubeLinks#classify} knows
+     */
     public static boolean isPlaylistUrl(String url) {
-        try {
-            URI u = new URI(url.strip());
-            String path = u.getPath() == null ? "" : u.getPath().toLowerCase(Locale.ROOT);
-            String q = u.getRawQuery() == null ? "" : u.getRawQuery();
-            return path.startsWith("/playlist") && q.contains("list=");
-        } catch (Exception e) {
-            return false;
-        }
+        return YouTubeLinks.playlistPage(url) != null;
     }
 
     /**
@@ -79,8 +76,9 @@ public final class YoutubeResolver {
     public static ResolvedMedia resolve(String url, int playlistLimit) throws IOException, InterruptedException {
         init();
         try {
-            if (isPlaylistUrl(url)) {
-                return playlist(url, playlistLimit);
+            String page = YouTubeLinks.playlistPage(url);
+            if (page != null) {
+                return playlist(page, playlistLimit);
             }
             return video(StreamInfo.getInfo(ServiceList.YouTube, url));
         } catch (ExtractionException e) {

@@ -3,12 +3,14 @@
   "wand": {
     "name": "<gradient:#00e5ff:#7c4dff><bold>Różdżka MineTV</bold></gradient>",
     "lore1": "<gray>LPM na bloku: punkt 1",
-    "lore2": "<gray>PPM na bloku: punkt 2, potem <white>/mtv create"
+    "lore2": "<gray>PPM na bloku: punkt 2, potem <white>/mtv create",
+    "lore3": "<gray>Shift+PPM w powietrze: wyczyść"
   },
   "selection": {
     "pos1": "<prefix> <gray>Punkt 1: <white><x>, <y>, <z>",
     "pos2": "<prefix> <gray>Punkt 2: <white><x>, <y>, <z>",
-    "ready": "<green>Zaznaczenie <white><width>×<height></white> gotowe - wpisz <white>/mtv create [name]"
+    "ready": "<green>Zaznaczenie <white><width>×<height></white> gotowe - wpisz <white>/mtv create [name]",
+    "cleared": "<prefix> <gray>Zaznaczenie wyczyszczone."
   },
   "protect": {
     "denied": "<red>Ten blok należy do ekranu MineTV i jest chroniony.",
@@ -55,7 +57,7 @@
     }
   },
   "cmd": {
-    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>komendy (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>- weź różdżkę; LPM/PPM = punkt 1/2</gray>\n<white>/mtv create [name]</white> <gray>- utwórz ekran z zaznaczenia</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- usuń ekran</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- lista i szczegóły</gray>\n<white>/mtv url <link></white> <gray>- zastąp kolejkę i odtwórz</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- kolejka</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- ustawienia ekranu</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- zarządzanie ekranem</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- ustawienia osobiste (wymaga moda)</gray>\n<gray>Bez <white>--screen <id|name></white> używany jest ekran, na który patrzysz.</gray>",
+    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>komendy (/mtv = /minetv)</gray>\n<white>/mtv wand [clear]</white> <gray>- weź różdżkę; LPM/PPM = punkt 1/2</gray>\n<white>/mtv create [name]</white> <gray>- utwórz ekran z zaznaczenia</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- usuń ekran</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- lista i szczegóły</gray>\n<white>/mtv url <link></white> <gray>- zastąp kolejkę i odtwórz</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- kolejka</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- ustawienia ekranu</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- zarządzanie ekranem</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- ustawienia osobiste (wymaga moda)</gray>\n<gray>Bez <white>--screen <id|name></white> używany jest ekran, na który patrzysz.</gray>",
     "players-only": "<prefix> <red>Tylko gracze mogą użyć tej komendy.",
     "wand-given": "<prefix> <green>Otrzymano różdżkę. LPM: punkt 1, PPM: punkt 2.",
     "created": "<prefix> <green>Utworzono ekran <white><name></white> (<width>×<height>, kierunek <facing>)!",
@@ -76,6 +78,8 @@
     "untrusted": "<prefix> <green><white><player></white> nie jest już zaufany na <white><name></white>.",
     "unknown-player": "<prefix> <red>Nie znaleziono gracza <white><player></white>.",
     "url-set": "<prefix> <green>Kolejka <white><name></white> zastąpiona, odtwarzanie rozpoczęte.",
+    "playlist-via-mod": "<prefix> <red>Playlisty importuje się przez menu moda (Shift+PPM na ekranie).",
+    "multiple-videos": "<prefix> <red>Ten link prowadzi do wielu filmów. Komendy wymagają linku do jednego filmu.",
     "queue-added": "<prefix> <green>Dodano do kolejki <white><name></white>.",
     "queue-removed": "<prefix> <green>Usunięto pozycję #<index>.",
     "queue-moved": "<prefix> <green>Przeniesiono pozycję #<from> na miejsce <to>.",
@@ -111,6 +115,24 @@
     "specify-screen": "<prefix> <red>Podaj ekran: <white>--screen <id|name></white>.",
     "not-looking": "<prefix> <red>Spójrz na ekran (do 64 bloków) lub użyj <white>--screen</white>.",
     "reloaded": "<prefix> <green>Przeładowano konfigurację i język."
+  },
+  "playback": {
+    "skipped": "<prefix> <yellow>„<white><title></white>” pominięto: <reason>",
+    "stopped": "<prefix> <yellow>Nie udało się odtworzyć „<white><title></white>”: <reason>",
+    "reasons": {
+      "resolve_failed": "Nie udało się załadować tego filmu",
+      "age_restricted": "Ten film ma ograniczenie wiekowe (18+) i nie można go odtworzyć bez logowania",
+      "private": "Ten film jest prywatny",
+      "region_blocked": "Ten film nie jest dostępny w twoim kraju",
+      "members_only": "Ten film jest tylko dla członków kanału",
+      "unavailable": "Ten film jest niedostępny",
+      "not_live": "Ten kanał nie nadaje teraz na żywo",
+      "bot_check": "Strona poprosiła o potwierdzenie, że nie jesteś botem; spróbuj później",
+      "nothing_playable": "Nie znaleziono strumienia do odtworzenia",
+      "subscribers_only": "Ta transmisja jest tylko dla subskrybentów kanału",
+      "unsupported_codec": "Strumień używa kodeka wideo, którego MineTV nie potrafi dekodować",
+      "unknown": "Błąd odtwarzania"
+    }
   },
   "values": {
     "enabled": "wł.",

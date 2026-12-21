@@ -58,7 +58,26 @@ public final class PlaybackEngine {
         }
     }
 
+    /**
+     * Told when an accepted ERROR report turns a screen to {@code ERROR}. Called without the screen lock.
+     */
+    @FunctionalInterface
+    public interface ErrorListener {
+        /**
+         * @param screen   screen
+         * @param item     the item that failed
+         * @param message  the reported message ({@code "[minetv.error.*] detail"} from the mod)
+         * @param viewers  players tracking the screen
+         * @param skipping {@code true} when the screen skips to the next item, {@code false} when it stops
+         */
+        void failed(Screen screen, QueueItem item, String message, List<UUID> viewers, boolean skipping);
+    }
+
+    private static final java.util.regex.Pattern REPORTED_KEY =
+            java.util.regex.Pattern.compile("^\\[(minetv\\.error\\.[a-z0-9_]+)]");
+
     private final Supplier<ServerConfig> config;
+    private volatile ErrorListener errorListener = (screen, item, message, viewers, skipping) -> { };
     private final PermissionService permissions;
     private final Broadcaster broadcaster;
     private final SessionManager sessions;
@@ -95,6 +114,20 @@ public final class PlaybackEngine {
         this.clock = clock;
         this.logger = logger;
         this.random = random;
+    }
+
+    /** @param listener receives accepted playback errors (replaces the previous one) */
+    public void onError(ErrorListener listener) {
+        this.errorListener = listener;
+    }
+
+    /**
+     * @param message an ERROR report's message
+     * @return the {@code minetv.error.*} key the mod put in front of it, or {@code null} when there is none
+     */
+    public static String reportedKey(String message) {
+        java.util.regex.Matcher m = REPORTED_KEY.matcher(message == null ? "" : message);
+        return m.find() ? m.group(1) : null;
     }
 
     // ================================================================== helpers
@@ -752,6 +785,9 @@ public final class PlaybackEngine {
     public void reportError(UUID viewer, String viewerName, Screen s, UUID itemId, String message) {
         long now = clock.getAsLong();
         boolean changed = false;
+        QueueItem failed = null;
+        boolean skipping = false;
+        List<UUID> notify = List.of();
         synchronized (s) {
             if (!itemId.equals(s.currentItem()) || s.pendingSkipAt() != 0 || s.state() == PlayState.ERROR) {
                 return;
@@ -766,14 +802,20 @@ public final class PlaybackEngine {
                         + (item == null ? itemId : item.url()) + " reported by " + viewerName + ": " + message
                         + (skipLandsOnSameItemLocked(s) ? " - stopping (nothing else to play)" : " - skipping in 3 s"));
                 s.reanchor(now, PlayState.ERROR, s.positionAt(now), s.speed());
-                if (!skipLandsOnSameItemLocked(s)) {
+                skipping = !skipLandsOnSameItemLocked(s);
+                if (skipping) {
                     s.pendingSkip(now + ERROR_SKIP_DELAY_MS, itemId);
                 }
+                failed = item;
+                notify = viewers;
                 changed = true;
             }
         }
         if (changed) {
             playbackChanged(s);
+        }
+        if (failed != null) {
+            errorListener.failed(s, failed, message, notify, skipping);
         }
     }
 

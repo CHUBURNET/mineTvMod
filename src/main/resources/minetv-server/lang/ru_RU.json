@@ -3,12 +3,14 @@
   "wand": {
     "name": "<gradient:#00e5ff:#7c4dff><bold>Жезл MineTV</bold></gradient>",
     "lore1": "<gray>ЛКМ по блоку — точка 1",
-    "lore2": "<gray>ПКМ по блоку — точка 2, затем <white>/mtv create"
+    "lore2": "<gray>ПКМ по блоку — точка 2, затем <white>/mtv create",
+    "lore3": "<gray>Shift+ПКМ в воздух — сбросить"
   },
   "selection": {
     "pos1": "<prefix> <gray>Точка 1: <white><x>, <y>, <z>",
     "pos2": "<prefix> <gray>Точка 2: <white><x>, <y>, <z>",
-    "ready": "<green>Выделение <white><width>×<height></white> готово — введите <white>/mtv create [название]"
+    "ready": "<green>Выделение <white><width>×<height></white> готово — введите <white>/mtv create [название]",
+    "cleared": "<prefix> <gray>Выделение сброшено."
   },
   "protect": {
     "denied": "<red>Этот блок — часть экрана MineTV и защищён.",
@@ -55,7 +57,7 @@
     }
   },
   "cmd": {
-    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>— команды (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>— получить жезл; ЛКМ/ПКМ — точки 1/2</gray>\n<white>/mtv create [название]</white> <gray>— создать экран из выделения</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>— удалить экран</gray>\n<white>/mtv list [игрок]</white>, <white>/mtv info</white> <gray>— список и сведения</gray>\n<white>/mtv url <link></white> <gray>— заменить очередь и запустить</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>— очередь</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>— настройки экрана</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>— управление экраном</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>— личные настройки (нужен мод)</gray>\n<gray>Без <white>--screen <id|name></white> берётся экран, на который вы смотрите.</gray>",
+    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>— команды (/mtv = /minetv)</gray>\n<white>/mtv wand [clear]</white> <gray>— получить жезл; ЛКМ/ПКМ — точки 1/2</gray>\n<white>/mtv create [название]</white> <gray>— создать экран из выделения</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>— удалить экран</gray>\n<white>/mtv list [игрок]</white>, <white>/mtv info</white> <gray>— список и сведения</gray>\n<white>/mtv url <link></white> <gray>— заменить очередь и запустить</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>— очередь</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>— настройки экрана</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>— управление экраном</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>— личные настройки (нужен мод)</gray>\n<gray>Без <white>--screen <id|name></white> берётся экран, на который вы смотрите.</gray>",
     "players-only": "<prefix> <red>Команда доступна только игрокам.",
     "wand-given": "<prefix> <green>Жезл выдан. ЛКМ — точка 1, ПКМ — точка 2.",
     "created": "<prefix> <green>Экран <white><name></white> (<width>×<height>, сторона <facing>) создан!",
@@ -76,6 +78,8 @@
     "untrusted": "<prefix> <green><white><player></white> больше не доверенный на экране <white><name></white>.",
     "unknown-player": "<prefix> <red>Игрок <white><player></white> не найден.",
     "url-set": "<prefix> <green>Очередь экрана <white><name></white> заменена, воспроизведение запущено.",
+    "playlist-via-mod": "<prefix> <red>Плейлисты импортируются через меню мода (Shift+ПКМ по экрану).",
+    "multiple-videos": "<prefix> <red>Ссылка ведёт на несколько видео. Командам нужна ссылка на одно видео.",
     "queue-added": "<prefix> <green>Добавлено в очередь экрана <white><name></white>.",
     "queue-removed": "<prefix> <green>Элемент №<index> удалён.",
     "queue-moved": "<prefix> <green>Элемент №<from> перемещён на позицию <to>.",
@@ -111,6 +115,24 @@
     "specify-screen": "<prefix> <red>Укажите экран: <white>--screen <id|name></white>.",
     "not-looking": "<prefix> <red>Посмотрите на экран (до 64 блоков) или укажите <white>--screen</white>.",
     "reloaded": "<prefix> <green>Конфигурация и язык перезагружены."
+  },
+  "playback": {
+    "skipped": "<prefix> <yellow>„<white><title></white>“ пропущено: <reason>",
+    "stopped": "<prefix> <yellow>„<white><title></white>“ не удалось воспроизвести: <reason>",
+    "reasons": {
+      "resolve_failed": "Не удалось загрузить видео",
+      "age_restricted": "Видео с возрастным ограничением (18+): без входа в аккаунт его не показать",
+      "private": "Это видео закрыто (приватное)",
+      "region_blocked": "Видео недоступно в вашей стране",
+      "members_only": "Видео только для спонсоров канала",
+      "unavailable": "Видео недоступно",
+      "not_live": "Канал сейчас не в эфире",
+      "bot_check": "Сайт требует подтвердить, что вы не бот; попробуйте позже",
+      "nothing_playable": "Не найдено ни одного воспроизводимого потока",
+      "subscribers_only": "Эта трансляция только для подписчиков канала",
+      "unsupported_codec": "Видео в кодеке, который MineTV не умеет декодировать",
+      "unknown": "Ошибка воспроизведения"
+    }
   },
   "values": {
     "enabled": "вкл",

@@ -3,12 +3,14 @@
   "wand": {
     "name": "<gradient:#00e5ff:#7c4dff><bold>MineTV-Stab</bold></gradient>",
     "lore1": "<gray>Linksklick auf Block: Punkt 1",
-    "lore2": "<gray>Rechtsklick auf Block: Punkt 2, dann <white>/mtv create"
+    "lore2": "<gray>Rechtsklick auf Block: Punkt 2, dann <white>/mtv create",
+    "lore3": "<gray>Shift+Rechtsklick in die Luft: aufheben"
   },
   "selection": {
     "pos1": "<prefix> <gray>Punkt 1: <white><x>, <y>, <z>",
     "pos2": "<prefix> <gray>Punkt 2: <white><x>, <y>, <z>",
-    "ready": "<green>Auswahl <white><width>×<height></white> fertig - tippe <white>/mtv create [name]"
+    "ready": "<green>Auswahl <white><width>×<height></white> fertig - tippe <white>/mtv create [name]",
+    "cleared": "<prefix> <gray>Auswahl aufgehoben."
   },
   "protect": {
     "denied": "<red>Dieser Block gehört zu einem MineTV-Bildschirm und ist geschützt.",
@@ -55,7 +57,7 @@
     }
   },
   "cmd": {
-    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>Befehle (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>- Stab holen; Links-/Rechtsklick = Punkt 1/2</gray>\n<white>/mtv create [name]</white> <gray>- Bildschirm aus der Auswahl erstellen</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- Bildschirm löschen</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- Liste und Details</gray>\n<white>/mtv url <link></white> <gray>- Warteschlange ersetzen und abspielen</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- Warteschlange</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- Bildschirmeinstellungen</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- Bildschirmverwaltung</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- eigene Einstellungen (Mod nötig)</gray>\n<gray>Ohne <white>--screen <id|name></white> gilt der Bildschirm, auf den du schaust.</gray>",
+    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>Befehle (/mtv = /minetv)</gray>\n<white>/mtv wand [clear]</white> <gray>- Stab holen; Links-/Rechtsklick = Punkt 1/2</gray>\n<white>/mtv create [name]</white> <gray>- Bildschirm aus der Auswahl erstellen</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- Bildschirm löschen</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- Liste und Details</gray>\n<white>/mtv url <link></white> <gray>- Warteschlange ersetzen und abspielen</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- Warteschlange</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- Bildschirmeinstellungen</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- Bildschirmverwaltung</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- eigene Einstellungen (Mod nötig)</gray>\n<gray>Ohne <white>--screen <id|name></white> gilt der Bildschirm, auf den du schaust.</gray>",
     "players-only": "<prefix> <red>Nur Spieler können diesen Befehl nutzen.",
     "wand-given": "<prefix> <green>Stab erhalten. Linksklick: Punkt 1, Rechtsklick: Punkt 2.",
     "created": "<prefix> <green>Bildschirm <white><name></white> (<width>×<height>, Richtung <facing>) erstellt!",
@@ -76,6 +78,8 @@
     "untrusted": "<prefix> <green><white><player></white> ist bei <white><name></white> nicht mehr vertraut.",
     "unknown-player": "<prefix> <red>Spieler <white><player></white> nicht gefunden.",
     "url-set": "<prefix> <green>Warteschlange von <white><name></white> ersetzt, Wiedergabe gestartet.",
+    "playlist-via-mod": "<prefix> <red>Playlists werden über das Mod-Menü importiert (Shift+Rechtsklick auf den Bildschirm).",
+    "multiple-videos": "<prefix> <red>Dieser Link führt zu mehreren Videos. Befehle brauchen einen Link zu einem einzelnen Video.",
     "queue-added": "<prefix> <green>Zur Warteschlange von <white><name></white> hinzugefügt.",
     "queue-removed": "<prefix> <green>Eintrag #<index> entfernt.",
     "queue-moved": "<prefix> <green>Eintrag #<from> an Position <to> verschoben.",
@@ -111,6 +115,24 @@
     "specify-screen": "<prefix> <red>Gib einen Bildschirm an: <white>--screen <id|name></white>.",
     "not-looking": "<prefix> <red>Schau auf einen Bildschirm (bis 64 Blöcke) oder nutze <white>--screen</white>.",
     "reloaded": "<prefix> <green>Konfiguration und Sprache neu geladen."
+  },
+  "playback": {
+    "skipped": "<prefix> <yellow>„<white><title></white>“ übersprungen: <reason>",
+    "stopped": "<prefix> <yellow>„<white><title></white>“ konnte nicht abgespielt werden: <reason>",
+    "reasons": {
+      "resolve_failed": "Dieses Video konnte nicht geladen werden",
+      "age_restricted": "Dieses Video ist altersbeschränkt (18+) und kann ohne Anmeldung nicht abgespielt werden",
+      "private": "Dieses Video ist privat",
+      "region_blocked": "Dieses Video ist in deinem Land nicht verfügbar",
+      "members_only": "Dieses Video ist nur für Kanalmitglieder",
+      "unavailable": "Dieses Video ist nicht verfügbar",
+      "not_live": "Dieser Kanal ist gerade nicht live",
+      "bot_check": "Die Seite verlangt eine Bestätigung, dass du kein Bot bist; versuche es später erneut",
+      "nothing_playable": "Kein abspielbarer Stream gefunden",
+      "subscribers_only": "Dieser Stream ist nur für Abonnenten des Kanals",
+      "unsupported_codec": "Der Stream nutzt einen Videocodec, den MineTV nicht dekodieren kann",
+      "unknown": "Wiedergabefehler"
+    }
   },
   "values": {
     "enabled": "an",

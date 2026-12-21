@@ -47,7 +47,8 @@ public final class WandService {
         ItemStack item = new ItemStack(material());
         Messages m = messages.get().of(player);
         item.set(DataComponents.CUSTOM_NAME, m.get("wand.name"));
-        item.set(DataComponents.LORE, new ItemLore(List.of(m.get("wand.lore1"), m.get("wand.lore2"))));
+        item.set(DataComponents.LORE, new ItemLore(List.of(m.get("wand.lore1"), m.get("wand.lore2"),
+                m.get("wand.lore3"))));
         CompoundTag tag = item.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         tag.putByte(TAG, (byte) 1);
         item.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));

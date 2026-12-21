@@ -3,12 +3,14 @@
   "wand": {
     "name": "<gradient:#00e5ff:#7c4dff><bold>MineTV wand</bold></gradient>",
     "lore1": "<gray>Left-click a block: point 1",
-    "lore2": "<gray>Right-click a block: point 2, then <white>/mtv create"
+    "lore2": "<gray>Right-click a block: point 2, then <white>/mtv create",
+    "lore3": "<gray>Shift + right-click the air: clear"
   },
   "selection": {
     "pos1": "<prefix> <gray>Point 1: <white><x>, <y>, <z>",
     "pos2": "<prefix> <gray>Point 2: <white><x>, <y>, <z>",
-    "ready": "<green>Selection <white><width>×<height></white> is ready - type <white>/mtv create [name]"
+    "ready": "<green>Selection <white><width>×<height></white> is ready - type <white>/mtv create [name]",
+    "cleared": "<prefix> <gray>Selection cleared."
   },
   "protect": {
     "denied": "<red>This block is part of a MineTV screen and is protected.",
@@ -55,7 +57,7 @@
     }
   },
   "cmd": {
-    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>commands (/mtv = /minetv)</gray>\n<white>/mtv wand</white> <gray>- get the wand; left/right click = point 1/2</gray>\n<white>/mtv create [name]</white> <gray>- create a screen from the selection</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- delete a screen</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- list and details</gray>\n<white>/mtv url <link></white> <gray>- replace the queue and play</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- queue</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- screen settings</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- screen management</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- personal settings (mod required)</gray>\n<gray>Without <white>--screen <id|name></white> the screen you look at is used.</gray>",
+    "help": "<gradient:#00e5ff:#7c4dff><bold>MineTV</bold></gradient> <gray>commands (/mtv = /minetv)</gray>\n<white>/mtv wand [clear]</white> <gray>- get the wand; left/right click = point 1/2</gray>\n<white>/mtv create [name]</white> <gray>- create a screen from the selection</gray>\n<white>/mtv delete</white>, <white>/mtv confirm</white> <gray>- delete a screen</gray>\n<white>/mtv list [player]</white>, <white>/mtv info</white> <gray>- list and details</gray>\n<white>/mtv url <link></white> <gray>- replace the queue and play</gray>\n<white>/mtv queue add|remove|move|clear|list|jump</white> <gray>- queue</gray>\n<white>/mtv play|pause|next|prev</white>, <white>/mtv seek <time></white>, <white>/mtv speed <x></white>\n<white>/mtv mode|loop|shuffle|autoplay|audio|radius|fit|rotate</white> <gray>- screen settings</gray>\n<white>/mtv rename|flip|lock|unlock|trust|untrust</white> <gray>- screen management</gray>\n<white>/mtv volume|quality|subtitles|audiotrack</white> <gray>- personal settings (mod required)</gray>\n<gray>Without <white>--screen <id|name></white> the screen you look at is used.</gray>",
     "players-only": "<prefix> <red>Only players can use this command.",
     "wand-given": "<prefix> <green>Wand given. Left-click: point 1, right-click: point 2.",
     "created": "<prefix> <green>Screen <white><name></white> (<width>×<height>, facing <facing>) created!",
@@ -76,6 +78,8 @@
     "untrusted": "<prefix> <green><white><player></white> is no longer trusted on <white><name></white>.",
     "unknown-player": "<prefix> <red>Player <white><player></white> not found.",
     "url-set": "<prefix> <green>Queue of <white><name></white> replaced, playback started.",
+    "playlist-via-mod": "<prefix> <red>Playlists are imported through the mod menu (Shift+right-click the screen).",
+    "multiple-videos": "<prefix> <red>This link points to several videos. Commands take a link to a single video.",
     "queue-added": "<prefix> <green>Added to the queue of <white><name></white>.",
     "queue-removed": "<prefix> <green>Item #<index> removed.",
     "queue-moved": "<prefix> <green>Item #<from> moved to position <to>.",
@@ -111,6 +115,24 @@
     "specify-screen": "<prefix> <red>Specify a screen: <white>--screen <id|name></white>.",
     "not-looking": "<prefix> <red>Look at a screen (within 64 blocks) or use <white>--screen</white>.",
     "reloaded": "<prefix> <green>Configuration and language reloaded."
+  },
+  "playback": {
+    "skipped": "<prefix> <yellow>“<white><title></white>” skipped: <reason>",
+    "stopped": "<prefix> <yellow>“<white><title></white>” could not be played: <reason>",
+    "reasons": {
+      "resolve_failed": "Could not load this video",
+      "age_restricted": "This video is age-restricted (18+) and cannot be played without signing in",
+      "private": "This video is private",
+      "region_blocked": "This video is not available in your country",
+      "members_only": "This video is for channel members only",
+      "unavailable": "This video is unavailable",
+      "not_live": "This channel is not live right now",
+      "bot_check": "The site asked to confirm you are not a bot; try again later",
+      "nothing_playable": "No playable stream found",
+      "subscribers_only": "This stream is for channel subscribers only",
+      "unsupported_codec": "The stream uses a video codec MineTV cannot decode",
+      "unknown": "Playback error"
+    }
   },
   "values": {
     "enabled": "on",

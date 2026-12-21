@@ -11,6 +11,36 @@ their protocol versions are equal; each entry names the protocol and the oldest 
 
 ## [Unreleased]
 
+## [1.0.0-beta.7] - 2026-12-21
+
+Protocol v2 (unchanged). Compatible with the MineTV plugin **1.0.0-beta.2 or newer**. Minecraft **26.2.x** only.
+
+### Added
+
+- `/mtv wand clear` (also `/mtv deselect`) clears the wand selection; so does Shift + right-click into the air
+  with the wand. The selection outline disappears at once.
+- When a video cannot be played and the screen skips it (or stops on it), everyone watching that screen gets a chat
+  line with the title and the reason, e.g. "“Some stream” skipped: This channel is not live right now".
+- Moving a queue item above the one that is playing asks "This video will start playing now. Switch?"; "Yes"
+  moves it and plays it right away.
+
+### Changed
+
+- The screen shows why a video could not be played (not live, private, 18+, not available in your country, members
+  only…) instead of the generic "This video could not be played", which is left for unknown reasons.
+- The "⏮ Previous" button is now "⟲ From start" (it always restarted the current video). It is disabled when
+  nothing is playing or the video is a live stream; "Next ⏭" is disabled on the last video when the loop is off.
+  The tooltip of a disabled button says why.
+- `/mtv url` and `/mtv queue add` on the built-in server treat YouTube links exactly like the plugin: a playlist is
+  refused with a hint to import it through the mod menu, a channel, search or feed page is refused as several
+  videos, and a video link that carries a playlist adds only that video.
+- The menu imports every form of a YouTube playlist link (`watch?list=`, `youtu.be/?list=`, embedded playlists,
+  YouTube Music `browse/VL…`), not only `/playlist?list=`.
+- The picture no longer uses a depth offset: it cannot show through blocks or entities right in front of it, even
+  at a grazing angle.
+- Server language files copied to `config/minetv/lang/` earlier keep their old `/mtv help` text; new messages come
+  from the mod. Delete a copy to get the updated help.
+
 ## [1.0.0-beta.6] - 2026-12-21
 
 Protocol v2. Compatible with the MineTV plugin **1.0.0-beta.2 or newer**. Minecraft **26.2.x** only.
@@ -161,7 +191,8 @@ Protocol v1. Works with the MineTV plugin **1.0.0-beta.1** only.
 - Client settings (`/mtvclient options`, Mod Menu), `/mtvclient debug` and `/mtvclient status`.
 - Compatible with Sodium and Iris (Iris on OpenGL only).
 
-[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.6...HEAD
+[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.7...HEAD
+[1.0.0-beta.7]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.6...v1.0.0-beta.7
 [1.0.0-beta.6]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.5...v1.0.0-beta.6
 [1.0.0-beta.5]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.4...v1.0.0-beta.5
 [1.0.0-beta.4]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.3...v1.0.0-beta.4
