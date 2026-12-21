@@ -580,4 +580,36 @@ class ClarificationsTest {
         assertNull(org.chubur.mineTV.server.playback.PlaybackEngine.reportedKey(told.get(0).message()),
                 "a plain player error has no resolver key");
     }
+
+    @Test
+    void failedLastItemWithoutLoopIsToldAsStopped() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        List<Failure> told = new ArrayList<>();
+        server.core().engine().onError((screen, item, message, viewers, skipping) ->
+                told.add(new Failure(item.itemId(), message, viewers, skipping)));
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(60_000, "https://a.com/only")));
+        owner.send(C2SPacket.Report.error(s.id(), s.currentItem(), "[minetv.error.not_live] x"));
+        assertEquals(1, told.size());
+        assertTrue(!told.get(0).skipping(), "the skip only ends the queue: nothing else plays");
+        server.advance(3_000);
+        server.tick();
+        assertEquals(PlayState.IDLE, s.state(), "the skip itself still happens (§10.3)");
+    }
+
+    @Test
+    void failedSingleItemWithLoopAllIsToldAsStopped() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        server.core().screens().setLoop(Actor.CONSOLE, s, LoopMode.ALL);
+        List<Failure> told = new ArrayList<>();
+        server.core().engine().onError((screen, item, message, viewers, skipping) ->
+                told.add(new Failure(item.itemId(), message, viewers, skipping)));
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(60_000, "https://a.com/only")));
+        owner.send(C2SPacket.Report.error(s.id(), s.currentItem(), "x"));
+        assertEquals(1, told.size());
+        assertTrue(!told.get(0).skipping());
+    }
 }

@@ -19,6 +19,11 @@ their protocol versions are equal; each entry names the protocol and the oldest 
   the texts each copy was last updated from in `config/minetv/lang/.bundled/` (do not edit them). The beta.7 advice
   to delete a copy for the new `/mtv help` is no longer needed.
 
+### Fixed
+
+- The chat line about a failed video said "skipped" when it was the last video and the loop was off, although
+  nothing else played; it now says the video could not be played.
+
 ## [1.0.0-beta.7] - 2026-12-21
 
 Protocol v2 (unchanged). Compatible with the MineTV plugin **1.0.0-beta.2 or newer**. Minecraft **26.2.x** only.

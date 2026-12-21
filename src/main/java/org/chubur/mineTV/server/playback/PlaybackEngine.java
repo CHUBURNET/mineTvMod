@@ -68,7 +68,8 @@ public final class PlaybackEngine {
          * @param item     the item that failed
          * @param message  the reported message ({@code "[minetv.error.*] detail"} from the mod)
          * @param viewers  players tracking the screen
-         * @param skipping {@code true} when the screen skips to the next item, {@code false} when it stops
+         * @param skipping {@code true} when another item plays next, {@code false} when the screen stops (or the
+         *                 skip only ends the queue)
          */
         void failed(Screen screen, QueueItem item, String message, List<UUID> viewers, boolean skipping);
     }
@@ -787,6 +788,7 @@ public final class PlaybackEngine {
         boolean changed = false;
         QueueItem failed = null;
         boolean skipping = false;
+        boolean announceSkip = false;
         List<UUID> notify = List.of();
         synchronized (s) {
             if (!itemId.equals(s.currentItem()) || s.pendingSkipAt() != 0 || s.state() == PlayState.ERROR) {
@@ -808,6 +810,8 @@ public final class PlaybackEngine {
                 }
                 failed = item;
                 notify = viewers;
+                // Skipping the only item just ends the queue: for the viewers the screen stopped.
+                announceSkip = skipping && s.queueUnsafe().size() > 1;
                 changed = true;
             }
         }
@@ -815,7 +819,7 @@ public final class PlaybackEngine {
             playbackChanged(s);
         }
         if (failed != null) {
-            errorListener.failed(s, failed, message, notify, skipping);
+            errorListener.failed(s, failed, message, notify, announceSkip);
         }
     }
 
