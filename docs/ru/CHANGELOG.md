@@ -10,6 +10,11 @@
 
 ## [Unreleased]
 
+## [1.0.0-beta.8] - 2026-12-21
+
+Протокол v2 (без изменений). Совместим с плагином MineTV **1.0.0-beta.2 и новее**; **рекомендуется 1.0.0-beta.6 и
+новее**: в нём те же сообщения в чате и те же способы сбросить выделение. Только Minecraft **26.2.x**.
+
 ### Changed
 
 - Серверные языковые файлы в `config/minetv/lang/` больше не «замораживают» тексты. При запуске (и по
@@ -207,7 +212,8 @@
 - Настройки клиента (`/mtvclient options`, Mod Menu), `/mtvclient debug` и `/mtvclient status`.
 - Совместимость с Sodium и Iris (Iris только на OpenGL).
 
-[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.7...HEAD
+[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.8...HEAD
+[1.0.0-beta.8]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.7...v1.0.0-beta.8
 [1.0.0-beta.7]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.6...v1.0.0-beta.7
 [1.0.0-beta.6]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.5...v1.0.0-beta.6
 [1.0.0-beta.5]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.4...v1.0.0-beta.5

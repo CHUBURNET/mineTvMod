@@ -11,6 +11,11 @@ their protocol versions are equal; each entry names the protocol and the oldest 
 
 ## [Unreleased]
 
+## [1.0.0-beta.8] - 2026-12-21
+
+Protocol v2 (unchanged). Compatible with the MineTV plugin **1.0.0-beta.2 or newer**; **1.0.0-beta.6 or newer is
+recommended**: it has the same chat messages and the same ways to clear the selection. Minecraft **26.2.x** only.
+
 ### Changed
 
 - Server language files in `config/minetv/lang/` no longer freeze the texts. At start-up (and on `/mtv reload`)
@@ -207,7 +212,8 @@ Protocol v1. Works with the MineTV plugin **1.0.0-beta.1** only.
 - Client settings (`/mtvclient options`, Mod Menu), `/mtvclient debug` and `/mtvclient status`.
 - Compatible with Sodium and Iris (Iris on OpenGL only).
 
-[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.7...HEAD
+[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.8...HEAD
+[1.0.0-beta.8]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.7...v1.0.0-beta.8
 [1.0.0-beta.7]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.6...v1.0.0-beta.7
 [1.0.0-beta.6]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.5...v1.0.0-beta.6
 [1.0.0-beta.5]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.4...v1.0.0-beta.5
