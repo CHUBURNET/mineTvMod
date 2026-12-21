@@ -97,6 +97,12 @@ of the player who switched it (the `/mtv mode` command starts the video from the
   chosen at random among the others.
 - Loop "one": a finished video starts again and stays. "Next" and a jump remove it, as without loop.
 - "Previous" restarts the current video from the beginning (in LOCAL, for you only).
+- Reordering with the up/down arrows (or `/mtv queue move`) switches the video in two cases only: a video from below
+  the playing one is moved onto its place or higher (the moved video plays), or the playing video is moved down (the
+  video that took its place plays). The new video starts from the beginning; the one that was playing is **not**
+  removed and stays in the queue at its new place. The menu asks first ("Another video will start playing.
+  Switch?"); the command does not. Other moves, including moving a video from above the playing one or moving the
+  playing one up, switch nothing.
 - When the last video finishes without loop, the queue becomes empty and the screen stops.
 - After a server restart, SHARED screens are paused at the saved position; BROADCAST screens and live streams keep
   playing; in LOCAL the current video starts from the beginning.

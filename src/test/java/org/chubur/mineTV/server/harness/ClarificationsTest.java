@@ -20,6 +20,7 @@ import org.chubur.mineTV.protocol.type.PlayState;
 import org.chubur.mineTV.protocol.type.PlaybackMode;
 import org.chubur.mineTV.protocol.type.SourceType;
 import org.chubur.mineTV.server.screen.Screen;
+import org.chubur.mineTV.ui.MenuRules;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.Test;
@@ -325,6 +326,175 @@ class ClarificationsTest {
         assertEquals(List.of("https://a.com/3", "https://a.com/4"), urls(s));
         assertEquals("https://a.com/4", s.currentQueueItem().url());
         assertEquals(LoopMode.ONE, s.loop());
+    }
+
+    // ---------------------------------------------------------------- §11.5 reordering past the playing item
+
+    private static UUID itemAt(Screen s, int index) {
+        return s.queue().get(index).itemId();
+    }
+
+    /** Asserts that {@code url} plays from 0 at the current server time. */
+    private static void playsFromStart(FakeServer server, FakeClient c, Screen s, String url) {
+        PlaybackState st = lastPlayback(c);
+        assertEquals(url, s.currentQueueItem().url());
+        assertEquals(s.currentItem(), st.itemId());
+        assertEquals(s.queueIndex(), st.queueIndex());
+        assertEquals(PlayState.PLAYING, st.state());
+        assertEquals(0, st.anchorPositionMs());
+        assertEquals(server.now(), st.anchorServerTimeMs());
+    }
+
+    @Test
+    void movingAnItemUpOntoThePlayingOneSwitchesToItAndKeepsTheOldOne() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1,
+                items(60_000, "https://a.com/1", "https://a.com/2", "https://a.com/3")));
+        server.advance(5_000);
+        owner.send(C2SPacket.QueueEdit.move(s.id(), itemAt(s, 1), 0));
+        assertEquals(List.of("https://a.com/2", "https://a.com/1", "https://a.com/3"), urls(s),
+                "the item that played stays, one place lower");
+        playsFromStart(server, owner, s, "https://a.com/2");
+        assertEquals(0, s.queueIndex());
+    }
+
+    @Test
+    void movingThePlayingItemDownSwitchesToTheItemNowInItsPlace() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1,
+                items(60_000, "https://a.com/1", "https://a.com/2", "https://a.com/3")));
+        server.advance(5_000);
+        owner.send(C2SPacket.QueueEdit.move(s.id(), itemAt(s, 0), 1));
+        assertEquals(List.of("https://a.com/2", "https://a.com/1", "https://a.com/3"), urls(s));
+        playsFromStart(server, owner, s, "https://a.com/2");
+
+        // Further down, to the end: the item now at index 0 plays, the old one stays at the end.
+        server.advance(5_000);
+        owner.send(C2SPacket.QueueEdit.move(s.id(), itemAt(s, 0), 2));
+        assertEquals(List.of("https://a.com/1", "https://a.com/3", "https://a.com/2"), urls(s));
+        playsFromStart(server, owner, s, "https://a.com/1");
+    }
+
+    @Test
+    void aLongMoveUpPastThePlayingItemPlaysTheMovedItem() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(60_000,
+                "https://a.com/1", "https://a.com/2", "https://a.com/3", "https://a.com/4", "https://a.com/5")));
+        owner.send(C2SPacket.Control.jumpTo(s.id(), 2)); // 1 leaves: [2, 3*, 4, 5]
+        assertEquals(1, s.queueIndex());
+        server.advance(5_000);
+        // The command path (/mtv queue move 4 1): item 5 jumps above everything and plays.
+        assertTrue(server.core().engine().move(Actor.CONSOLE, s, itemAt(s, 3), 0).success());
+        assertEquals(List.of("https://a.com/5", "https://a.com/2", "https://a.com/3", "https://a.com/4"), urls(s));
+        playsFromStart(server, owner, s, "https://a.com/5");
+        assertEquals(0, s.queueIndex());
+    }
+
+    /** One {@code §11.5} example: {@code before} with {@code playing}, move the item at {@code from} to {@code to}. */
+    private record Example(List<String> before, String playing, int from, int to, List<String> after, String plays) {
+    }
+
+    @Test
+    void theExamplesOfProtocolSection11_5() {
+        // PROTOCOL.md §11.5 "Examples", one to one; plays == playing means no switch.
+        List<Example> examples = List.of(
+                new Example(List.of("A", "B", "C"), "A", 2, 0, List.of("C", "A", "B"), "C"),
+                new Example(List.of("A", "B", "C"), "A", 0, 1, List.of("B", "A", "C"), "B"),
+                new Example(List.of("A", "B", "C"), "A", 0, 2, List.of("B", "C", "A"), "B"),
+                new Example(List.of("X", "A", "B"), "A", 0, 2, List.of("A", "B", "X"), "A"),
+                new Example(List.of("X", "A", "B"), "A", 0, 1, List.of("A", "X", "B"), "A"),
+                new Example(List.of("X", "A", "B"), "A", 2, 0, List.of("B", "X", "A"), "B"),
+                new Example(List.of("X", "A", "B"), "A", 1, 2, List.of("X", "B", "A"), "B"));
+        for (Example e : examples) {
+            String label = e.before() + " " + e.playing() + "\u25b6, move " + e.from() + " to " + e.to();
+            FakeServer server = new FakeServer();
+            FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+            Screen s = server.createWall(owner);
+            int playingAt = e.before().indexOf(e.playing());
+            List<String> initial = new ArrayList<>(e.before());
+            if (playingAt > 0) {
+                // [X, A, B] with A playing: a placeholder plays first, the jump to A removes it.
+                initial.add(0, "start");
+            }
+            owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(60_000,
+                    initial.stream().map(n -> "https://a.com/" + n).toArray(String[]::new))));
+            if (playingAt > 0) {
+                owner.send(C2SPacket.Control.jumpTo(s.id(), 1 + playingAt));
+            }
+            assertEquals(e.before().stream().map(n -> "https://a.com/" + n).toList(), urls(s), label);
+            assertEquals("https://a.com/" + e.playing(), s.currentQueueItem().url(), label);
+            server.advance(5_000);
+            long started = lastPlayback(owner).anchorServerTimeMs();
+
+            owner.send(C2SPacket.QueueEdit.move(s.id(), itemAt(s, e.from()), e.to()));
+
+            assertEquals(e.after().stream().map(n -> "https://a.com/" + n).toList(), urls(s), label);
+            if (e.plays().equals(e.playing())) {
+                assertEquals("https://a.com/" + e.playing(), s.currentQueueItem().url(), label + ": no switch");
+                assertEquals(started, lastPlayback(owner).anchorServerTimeMs(), label + ": not restarted");
+            } else {
+                playsFromStart(server, owner, s, "https://a.com/" + e.plays());
+            }
+            assertEquals(e.after().indexOf(e.plays()), s.queueIndex(), label);
+            assertEquals(MenuRules.playNowAfterMove(e.from(), e.to(), playingAt) >= 0,
+                    !e.plays().equals(e.playing()), label + ": the menu asks exactly when it switches");
+        }
+    }
+
+    @Test
+    void movesThatKeepThePlayingItemInPlaceSwitchNothing() {
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(60_000,
+                "https://a.com/1", "https://a.com/2", "https://a.com/3", "https://a.com/4", "https://a.com/5")));
+        owner.send(C2SPacket.Control.jumpTo(s.id(), 2)); // [2, 3*, 4, 5]
+        server.advance(5_000);
+        UUID playing = s.currentItem();
+        long started = lastPlayback(owner).anchorServerTimeMs();
+
+        owner.send(C2SPacket.QueueEdit.move(s.id(), itemAt(s, 3), 2)); // below -> below: [2, 3*, 5, 4]
+        assertEquals(1, s.queueIndex());
+        owner.send(C2SPacket.QueueEdit.move(s.id(), itemAt(s, 0), 2)); // above -> below: [3*, 5, 2, 4]
+        assertEquals(0, s.queueIndex());
+        owner.send(C2SPacket.QueueEdit.move(s.id(), itemAt(s, 2), 1)); // below -> below: [3*, 2, 5, 4]
+        owner.send(C2SPacket.QueueEdit.move(s.id(), itemAt(s, 0), 0)); // in place
+        assertEquals(List.of("https://a.com/3", "https://a.com/2", "https://a.com/5", "https://a.com/4"), urls(s));
+        assertEquals(playing, s.currentItem());
+        assertEquals(started, lastPlayback(owner).anchorServerTimeMs(), "not restarted");
+        owner.send(C2SPacket.Control.jumpTo(s.id(), 3)); // 3 leaves: [2, 5, 4*]
+        playing = s.currentItem();
+        server.advance(5_000);
+        started = lastPlayback(owner).anchorServerTimeMs();
+        owner.send(C2SPacket.QueueEdit.move(s.id(), itemAt(s, 2), 0)); // the playing item up: [4*, 2, 5]
+        owner.send(C2SPacket.QueueEdit.move(s.id(), itemAt(s, 1), 2)); // below -> below: [4*, 5, 2]
+
+        assertEquals(List.of("https://a.com/4", "https://a.com/5", "https://a.com/2"), urls(s));
+        assertEquals(playing, s.currentItem());
+        assertEquals(0, s.queueIndex());
+        assertEquals(playing, lastPlayback(owner).itemId());
+        assertEquals(0, lastPlayback(owner).queueIndex());
+        assertEquals(started, lastPlayback(owner).anchorServerTimeMs(), "not restarted");
+    }
+
+    @Test
+    void anOldClientsJumpAfterTheMoveChangesNothingMore() {
+        // A beta.8 mod sends MOVE then JUMP_TO(new index): the jump targets the item already playing.
+        FakeServer server = new FakeServer();
+        FakeClient owner = server.joinModded("Owner", 0, 64, 0);
+        Screen s = server.createWall(owner);
+        owner.send(C2SPacket.QueueEdit.add(s.id(), -1,
+                items(60_000, "https://a.com/1", "https://a.com/2", "https://a.com/3")));
+        owner.send(C2SPacket.QueueEdit.move(s.id(), itemAt(s, 1), 0));
+        owner.send(C2SPacket.Control.jumpTo(s.id(), 0));
+        assertEquals(List.of("https://a.com/2", "https://a.com/1", "https://a.com/3"), urls(s));
+        assertEquals("https://a.com/2", s.currentQueueItem().url());
     }
 
     @Test

@@ -11,6 +11,21 @@ their protocol versions are equal; each entry names the protocol and the oldest 
 
 ## [Unreleased]
 
+## [1.0.0-beta.9] - 2026-12-21
+
+Protocol v2 (packets unchanged, new queue behaviour, PROTOCOL.md §11.5). **Update the mod and the MineTV plugin
+together: the new behaviour needs mod 1.0.0-beta.9 and plugin 1.0.0-beta.7.** With an older plugin the menu still
+asks, but "Yes" only moves the video and does not switch. Minecraft **26.2.x** only.
+
+### Changed
+
+- Reordering the queue past the playing video now switches on the server, and the playing video is no longer
+  removed. Two moves switch: a video from below the playing one moved onto its place or higher (the moved video
+  plays), and the playing video moved down (the video that took its place plays). The new video starts from the
+  beginning; the one that was playing stays in the queue at its new place. Before, "Yes" in the menu also removed
+  it, as a jump does. The menu asks only in these two cases; `/mtv queue move` follows the same rule without asking.
+  Other moves, including moving a video from above the playing one or moving the playing one up, switch nothing.
+
 ## [1.0.0-beta.8] - 2026-12-21
 
 Protocol v2 (unchanged). Compatible with the MineTV plugin **1.0.0-beta.2 or newer**; **1.0.0-beta.6 or newer is
@@ -212,7 +227,8 @@ Protocol v1. Works with the MineTV plugin **1.0.0-beta.1** only.
 - Client settings (`/mtvclient options`, Mod Menu), `/mtvclient debug` and `/mtvclient status`.
 - Compatible with Sodium and Iris (Iris on OpenGL only).
 
-[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.8...HEAD
+[Unreleased]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.9...HEAD
+[1.0.0-beta.9]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.8...v1.0.0-beta.9
 [1.0.0-beta.8]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.7...v1.0.0-beta.8
 [1.0.0-beta.7]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.6...v1.0.0-beta.7
 [1.0.0-beta.6]: https://github.com/CHUBURNET/mineTvMod/compare/v1.0.0-beta.5...v1.0.0-beta.6

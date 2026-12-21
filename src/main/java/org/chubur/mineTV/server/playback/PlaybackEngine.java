@@ -639,6 +639,31 @@ public final class PlaybackEngine {
         return OpResult.OK;
     }
 
+    /**
+     * PROTOCOL.md §11.5: whether a MOVE switches the playing item, and which index (in the queue after the
+     * move) then plays. Only two moves do: an item from after the playing one moved to or above its position
+     * (the moved item plays, at {@code to}), and the playing item moved down (the item that now occupies its
+     * previous index plays, at {@code from}). Moving an item from before the playing one, in either direction
+     * and even past it, or moving the playing item up switches nothing.
+     *
+     * @param from         the moved item's index before the move
+     * @param to           its index after the move
+     * @param currentIndex the playing item's index before the move, -1 when nothing is current
+     * @return the index to switch to, or -1
+     */
+    public static int switchIndexAfterMove(int from, int to, int currentIndex) {
+        if (currentIndex < 0 || from == to) {
+            return -1;
+        }
+        if (from > currentIndex && to <= currentIndex) {
+            return to;
+        }
+        if (from == currentIndex && to > currentIndex) {
+            return from;
+        }
+        return -1;
+    }
+
     /** MOVE an item to a new index; an index outside the queue is rejected as invalid. */
     public OpResult move(Actor a, Screen s, UUID itemId, int newIndex) {
         OpResult denied = require(s, a, Bits.CAN_EDIT_QUEUE);
@@ -658,14 +683,23 @@ public final class PlaybackEngine {
             if (idx == newIndex) {
                 return OpResult.OK;
             }
+            UUID current = s.currentItem();
+            int switchTo = switchIndexAfterMove(idx, newIndex, current == null ? -1 : s.indexOf(current));
             q.add(newIndex, q.remove(idx));
             s.bumpQueueRevision();
-            UUID current = s.currentItem();
-            int newCur = current == null ? -1 : s.indexOf(current);
-            playbackTouched = newCur != s.queueIndex();
-            if (playbackTouched) {
-                s.queueIndex(newCur);
+            if (switchTo >= 0) {
+                // PROTOCOL.md §11.5: the item now in the playing item's place starts from 0; the item that was
+                // playing stays in the queue (the one exception to §11.3).
+                s.setItem(clock.getAsLong(), switchTo, PlayState.PLAYING);
                 s.bumpRevision();
+                playbackTouched = true;
+            } else {
+                int newCur = current == null ? -1 : s.indexOf(current);
+                playbackTouched = newCur != s.queueIndex();
+                if (playbackTouched) {
+                    s.queueIndex(newCur);
+                    s.bumpRevision();
+                }
             }
         }
         queueChanged(s, playbackTouched);

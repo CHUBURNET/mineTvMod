@@ -279,14 +279,17 @@ class FakeClientProtocolTest {
         owner.send(C2SPacket.QueueEdit.add(s.id(), -1, items(60_000, "https://a.com/1", "https://a.com/2",
                 "https://a.com/3")));
         List<QueueItem> q = s.queue();
-        // current = item 0; move it to the end -> queueIndex follows it
-        owner.send(C2SPacket.QueueEdit.move(s.id(), q.get(0).itemId(), 2));
-        assertEquals(2, owner.last(S2CPacket.Playback.class).state().queueIndex());
-        assertEquals(q.get(0).itemId(), owner.last(S2CPacket.Playback.class).state().itemId());
-        // remove the current item -> nothing takes its place at the end, loop NONE -> IDLE
-        owner.send(C2SPacket.QueueEdit.remove(s.id(), q.get(0).itemId()));
-        assertEquals(PlayState.IDLE, owner.last(S2CPacket.Playback.class).state().state());
-        assertEquals(2, owner.last(S2CPacket.QueueState.class).totalCount());
+        // jump to item 2: item 0 leaves, [1, 2*]
+        owner.send(C2SPacket.Control.jumpTo(s.id(), 2));
+        // item 1 from above the current one to below it: nothing switches, queueIndex follows the current item
+        owner.send(C2SPacket.QueueEdit.move(s.id(), q.get(1).itemId(), 1));
+        assertEquals(0, owner.last(S2CPacket.Playback.class).state().queueIndex());
+        assertEquals(q.get(2).itemId(), owner.last(S2CPacket.Playback.class).state().itemId());
+        // remove the current item -> the next one takes its place
+        owner.send(C2SPacket.QueueEdit.remove(s.id(), q.get(2).itemId()));
+        assertEquals(q.get(1).itemId(), owner.last(S2CPacket.Playback.class).state().itemId());
+        assertEquals(PlayState.PLAYING, owner.last(S2CPacket.Playback.class).state().state());
+        assertEquals(1, owner.last(S2CPacket.QueueState.class).totalCount());
         owner.send(C2SPacket.QueueEdit.remove(s.id(), UUID.randomUUID()));
         assertEquals(ReasonKeys.UNKNOWN_ITEM, owner.last(S2CPacket.Denied.class).reasonTranslationKey());
         owner.send(C2SPacket.QueueEdit.clear(s.id()));

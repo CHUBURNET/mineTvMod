@@ -10,6 +10,7 @@ import org.chubur.mineTV.protocol.data.QueueItem;
 import org.chubur.mineTV.protocol.type.LoopMode;
 import org.chubur.mineTV.protocol.type.PlaybackMode;
 import org.chubur.mineTV.protocol.type.SourceType;
+import org.chubur.mineTV.server.playback.PlaybackEngine;
 import org.chubur.mineTV.server.source.SourceDetector;
 
 /**
@@ -103,31 +104,14 @@ public final class MenuRules {
     }
 
     /**
-     * Which item should play after moving a queue item when the move puts another item above the current one.
-     * The rule is the same in both directions: an item that was below the current one and ends up above it
-     * would only play after the rest of the queue, so the menu offers to switch to it right away.
-     * <ul>
-     *   <li>an item below the current one moved to or above it: that item, at {@code to};</li>
-     *   <li>the current item moved down: the item that took its place, at {@code from}.</li>
-     * </ul>
+     * Whether moving a queue item switches what plays (PROTOCOL.md §11.5, the server's rule): only then the menu
+     * asks for confirmation first; either way it sends only the MOVE.
      *
-     * @param from         the moved item's index before the move
-     * @param to           its index after the move
-     * @param currentIndex index of the current item before the move, -1 when none
-     * @return the index (in the queue after the move) to jump to, or -1 when the current item stays where it
-     *         is in the play order and no confirmation is needed
+     * @return the index that will play after the move, or -1 when the move switches nothing
+     * @see PlaybackEngine#switchIndexAfterMove(int, int, int)
      */
     public static int playNowAfterMove(int from, int to, int currentIndex) {
-        if (currentIndex < 0 || from == to) {
-            return -1;
-        }
-        if (from > currentIndex && to <= currentIndex) {
-            return to;
-        }
-        if (from == currentIndex && to > currentIndex) {
-            return from;
-        }
-        return -1;
+        return PlaybackEngine.switchIndexAfterMove(from, to, currentIndex);
     }
 
     /** @return null when the screen settings may be changed, else the reason */

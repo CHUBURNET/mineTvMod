@@ -294,3 +294,16 @@ v2 is not wire-compatible with v1: a v1 client gets the "outdated mod" message (
 - SHARED screens with a non-live item come back **PAUSED** at the saved position.
 - BROADCAST screens and live items come back PLAYING (nobody could unpause a broadcast; live has no position).
 - LOCAL screens keep their current item; clients start it at 0.
+
+### 11.5 Reordering past the playing item switches without removing (v2, behaviour only)
+
+- A `MOVE` switches the playing item only when the relative order of the playing item and an item **after** it changes:
+  - an item that was after the playing item is moved to or above its position (moved "up past" it), or
+  - the playing item itself is moved below one or more items that were after it (moved "down past" them).
+- Then the server switches and starts the new item at 0 (SHARED/BROADCAST; in LOCAL it switches for everyone as in §8):
+  - moved up past it → the **moved item** plays;
+  - the playing item moved down → the item that now occupies the playing item's **previous index** plays.
+- The previously playing item is **not removed**: it stays in the queue at its new position. This is the one exception to the removal rule of §11.3.
+- No other move switches anything. In particular, moving an item that was **before** the playing item (up or down, even past it) or moving the playing item up never switches.
+- Examples: `[A▶,B,C]` move C to 0 → `[C▶,A,B]`; `[A▶,B,C]` move A to 1 → `[B▶,A,C]`; `[A▶,B,C]` move A to 2 → `[B▶,C,A]`; `[X,A▶,B]` move X to 2 → `[A▶,B,X]` (no switch); `[X,A▶,B]` move X to 1 → `[A▶,X,B]` (no switch). `[X,A▶,B]` move B to 0 → `[B▶,X,A]`; `[X,A▶,B]` move A to 2 → `[X,B▶,A]`.
+- The mod asks the player for confirmation before sending such a `MOVE` and sends only the `MOVE` (no `JUMP_TO`). Commands (`/mtv queue move`) follow the same rule without confirmation.

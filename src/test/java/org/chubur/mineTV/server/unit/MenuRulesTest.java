@@ -138,7 +138,7 @@ class MenuRulesTest {
     void movingAnItemUpAboveTheCurrentOneSwitchesToIt() {
         assertEquals(0, MenuRules.playNowAfterMove(1, 0, 0), "right below the current item, moved up");
         assertEquals(2, MenuRules.playNowAfterMove(3, 2, 2));
-        assertEquals(0, MenuRules.playNowAfterMove(3, 0, 1), "moved far up past it");
+        assertEquals(0, MenuRules.playNowAfterMove(3, 0, 1), "moved far up past it: the moved item");
         assertEquals(-1, MenuRules.playNowAfterMove(3, 2, 1), "still below the current item");
         assertEquals(-1, MenuRules.playNowAfterMove(0, 1, 2), "already above it, stays above");
         assertEquals(-1, MenuRules.playNowAfterMove(0, 2, 1), "from above to below: the current item keeps playing");
